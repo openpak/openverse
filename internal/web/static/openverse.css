@@ -27,7 +27,7 @@ html.js .js-only { display: inline-flex !important; }
 .navlinks a { white-space: nowrap; }
 .count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff;
          font-family: var(--font-ui); font-size: .72rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-@media (prefers-color-scheme: dark) { .count { color: #15172e; } }
+@media (prefers-color-scheme: dark) { .count { color: #0b1c29; } }
 .count[hidden] { display: none; }
 .acct { position: relative; }
 .acct summary { list-style: none; cursor: pointer; }
@@ -95,7 +95,7 @@ main a.com-tile { color: var(--ink); }
 .com-name { font-family: var(--font-ui); font-weight: 800; font-size: .98rem; line-height: 1.25; overflow-wrap: anywhere; }
 .com-sub { font-size: .82rem; color: var(--muted); }
 .com-head { overflow: hidden; margin-bottom: 1.25rem; }
-.com-banner { height: 120px; background: linear-gradient(135deg, var(--accent), #4338ca); overflow: hidden; }
+.com-banner { height: 120px; background: linear-gradient(135deg, var(--accent), #142938); overflow: hidden; }
 @media (min-width: 48rem) { .com-banner { height: 170px; } }
 .com-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .com-body { display: grid; grid-template-columns: auto 1fr; gap: 0 18px; align-items: end; padding: 0 20px 20px; }
@@ -131,7 +131,7 @@ main .post-sub a { color: var(--muted); text-decoration: none; }
 main .post-sub a:hover { color: var(--ink); text-decoration: underline; }
 .vbadge { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; vertical-align: middle; }
 .vbadge .ico { width: 12px; height: 12px; stroke-width: 3; }
-@media (prefers-color-scheme: dark) { .vbadge { color: #15172e; } }
+@media (prefers-color-scheme: dark) { .vbadge { color: #0b1c29; } }
 .post-body { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; font-size: 1.02rem; }
 .post-art { display: block; margin: 0 0 12px; width: fit-content; max-width: 100%; }
 .post-art img { display: block; max-width: 100%; border-radius: 12px; border: 1px solid var(--line-2); background: #fff; }
@@ -195,7 +195,7 @@ main .notes .sub a:hover { text-decoration: underline; }
 .tabs { display: flex; gap: 8px; }
 .tabs[hidden] { display: none; }
 .tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-@media (prefers-color-scheme: dark) { .tabs button[aria-selected="true"] { color: #15172e; } }
+@media (prefers-color-scheme: dark) { .tabs button[aria-selected="true"] { color: #0b1c29; } }
 .paint[hidden] { display: none; }
 .paint p { margin: 0 0 10px; }
 .pad { display: block; width: 100%; max-width: 640px; aspect-ratio: 320 / 120; background: #fff; border: 2px solid var(--line-2); border-radius: 12px; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
@@ -346,3 +346,51 @@ li.ps-holder { margin: 0; padding: 0; }
 /* The capsule and the sideways scroll that framed the pills give way to the select. */
 .seg.ps-on { display: flex; padding: 0; background: none; border: 0; border-radius: 0; overflow: visible; }
 .pills.games.ps-on { margin-inline: 0; padding: 0; overflow: visible; }
+
+/* Relay companion header. The illustration occupies a separate column on wide screens. */
+.top { background: color-mix(in srgb, var(--raised) 94%, transparent); }
+.top .wrap { min-height: 4.5rem; }
+.top .brand, .site-foot .brand {
+  font: 800 1.25rem/1.2 system-ui, sans-serif;
+  letter-spacing: -.045em;
+  gap: .5rem;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.top .brand img { width: 2.25rem; height: 2.25rem; flex: none; }
+.relay-intro {
+  display: grid;
+  align-content: center;
+  min-height: clamp(13rem, 22vw, 17rem);
+  margin: 0 0 1.75rem;
+  padding: clamp(1.5rem, 4vw, 3.5rem) 42% clamp(1.5rem, 4vw, 3.5rem) clamp(1.5rem, 4vw, 3.5rem);
+  border-radius: clamp(1.25rem, 3vw, 2.25rem);
+  background: #e8ebf0 url("/static/relay.svg") no-repeat right center / 42% auto;
+}
+.relay-intro h1 {
+  font: 700 clamp(2.15rem, 4.8vw, 4.25rem)/1.06 system-ui, sans-serif;
+  letter-spacing: -.055em;
+  color: #142938;
+  margin: 0 0 .75rem;
+  overflow-wrap: anywhere;
+}
+.relay-intro p { margin: 0; color: #435968; max-width: 46ch; font-size: clamp(1rem, 1.35vw, 1.16rem); line-height: 1.55; }
+.relay-intro .eyebrow { color: #006e6a; font-size: .9rem; font-weight: 700; margin-bottom: .5rem; }
+@media (prefers-color-scheme: dark) {
+  .relay-intro { background-color: #142938; }
+  .relay-intro h1 { color: #f5f7f9; }
+  .relay-intro p { color: #cbd5e1; }
+  .relay-intro .eyebrow { color: #53d3c4; }
+}
+@media (max-width: 45.99rem) {
+  .top .wrap { min-height: 3.875rem; }
+  .top .brand { font-size: 1.05rem; }
+  .top .brand img { width: 2rem; height: 2rem; }
+  .relay-intro {
+    padding: 1.25rem 1.25rem 8.25rem;
+    background-size: auto 7.5rem;
+    background-position: center bottom;
+    margin-bottom: 1.25rem;
+  }
+  .relay-intro h1 { font-size: clamp(1.75rem, 8vw, 2.5rem); }
+}

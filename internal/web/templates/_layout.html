@@ -4,22 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#e9ecf0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#24272d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1c29" media="(prefers-color-scheme: dark)">
 <meta name="description" content="{{.Desc}}">
 <meta property="og:site_name" content="OpenVerse">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{.Title}} · OpenVerse">
 <meta property="og:url" content="{{.Canonical}}">
-<meta property="og:image" content="{{.Site}}/static/apple-touch-icon.png">
+<meta property="og:image" content="{{.Site}}/static/apple-touch-icon.png?v={{.Asset}}">
 <meta name="twitter:card" content="summary">
 <link rel="manifest" href="/manifest.json">
 {{if .OEmbed}}<link rel="alternate" type="application/json+oembed" href="{{.OEmbed}}" title="{{.Title}}">{{end}}
 <meta property="og:description" content="{{.Desc}}">
 <title>{{.Title}} · OpenVerse</title>
-<link rel="icon" href="/static/openverse.svg" type="image/svg+xml">
-<link rel="icon" href="/static/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="icon" href="/static/openverse.svg?v={{.Asset}}" type="image/svg+xml">
+<link rel="icon" href="/static/favicon-32.png?v={{.Asset}}" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v={{.Asset}}">
 <link rel="stylesheet" href="/static/base.css?v={{.Asset}}">
 <link rel="stylesheet" href="/static/openverse.css?v={{.Asset}}">
 <script src="/static/pillselect.js?v={{.Asset}}" defer></script>
@@ -54,7 +54,7 @@
 <a class="skip" href="#main">{{t "nav.skip"}}</a>
 <header class="top">
   <div class="wrap">
-    <a href="/" class="brand"><img src="/static/openverse.svg" alt="" width="32" height="32">OpenVerse</a>
+    <a href="/" class="brand"><img src="/static/openverse.svg?v={{.Asset}}" alt="" width="32" height="32">OpenVerse</a>
     {{if not .Onboard}}<nav aria-label="OpenVerse" class="navlinks">
       {{if .Me}}<a href="/feed" {{if active .Path "/feed"}}aria-current="page"{{end}}>{{t "nav.feed"}}</a>{{end}}
       <a href="/communities" {{if or (active .Path "/communities") (and (eq .Path "/") (not .Me))}}aria-current="page"{{end}}>{{t "nav.communities"}}</a>
@@ -89,7 +89,7 @@
 <footer class="site-foot">
   <div class="wrap">
     <div>
-      <a href="/" class="brand"><img src="/static/openverse.svg" alt="" width="28" height="28">OpenVerse</a>
+      <a href="/" class="brand"><img src="/static/openverse.svg?v={{.Asset}}" alt="" width="28" height="28">OpenVerse</a>
       <p class="muted" style="max-width:24rem;font-size:.9rem;margin-top:.75rem">{{t "site.desc"}}</p>
     </div>
     <nav aria-labelledby="foot-net"><h2 id="foot-net">OpenPak</h2><ul>

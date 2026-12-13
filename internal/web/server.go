@@ -196,13 +196,13 @@ func New(cfg Config, st store.Store) (*Site, error) {
 		fmt.Fprint(w, "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /auth/\nDisallow: /new\nDisallow: /settings\nDisallow: /devices\n")
 	})
 	h("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/static/favicon-32.png", http.StatusMovedPermanently)
+		http.Redirect(w, r, "/static/favicon-32.png?v=relay", http.StatusMovedPermanently)
 	})
 	h("GET /manifest.json", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/manifest+json")
 		w.Header().Set("Cache-Control", "public, max-age=86400")
-		fmt.Fprint(w, `{"name":"OpenVerse","short_name":"OpenVerse","start_url":"/feed","scope":"/","display":"standalone","background_color":"#24272d","theme_color":"#24272d",`+
-			`"icons":[{"src":"/static/openverse.svg","sizes":"any","type":"image/svg+xml"},{"src":"/static/apple-touch-icon.png","sizes":"180x180","type":"image/png"}]}`)
+		fmt.Fprint(w, `{"name":"OpenVerse","short_name":"OpenVerse","start_url":"/feed","scope":"/","display":"standalone","background_color":"#0b1c29","theme_color":"#0b1c29",`+
+			`"icons":[{"src":"/static/openverse.svg?v=relay","sizes":"any","type":"image/svg+xml"},{"src":"/static/apple-touch-icon.png?v=relay","sizes":"180x180","type":"image/png"}]}`)
 	})
 	h("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok openverse") })
 	h("GET /static/", func(w http.ResponseWriter, r *http.Request) {
