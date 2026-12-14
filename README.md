@@ -38,3 +38,8 @@ a matching game and a numeric public cup or rotation reference. It builds
 the OpenKart link or OpenSplat schedule and UTC start locally. Sign-in,
 posting restrictions and the spoiler option still apply. The user can edit
 or discard the draft before sending.
+
+During the pilot, set COMMUNITY_ACCOUNT_IDS to the same comma-separated
+OpenPak account UUIDs as the account website. Only signed-in invited players
+with write access see the game report shortcut. The website independently
+checks access on every report.

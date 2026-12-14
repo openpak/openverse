@@ -21,3 +21,15 @@ func TestCommunityComposer(t *testing.T) {
 		}
 	}
 }
+
+func TestPilotLink(t *testing.T) {
+	s := newSite(t)
+	c := signIn(t, s, "")
+	for _, ids := range []string{"", "someone-else", "other, demo-account"} {
+		t.Setenv("COMMUNITY_ACCOUNT_IDS", ids)
+		res := do(t, s, "GET", "/communities/101", nil, c)
+		if strings.Contains(res.Body.String(), "account/community?verse=101") != strings.Contains(ids, "demo-account") {
+			t.Fatal("unexpected pilot link", ids)
+		}
+	}
+}
