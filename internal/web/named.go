@@ -7,7 +7,7 @@ import (
 	"github.com/openpak/openverse/internal/store"
 )
 
-// namedStore swaps the console-limited names the API sends for the people's whole display names,
+// namedStore applies OpenPak avatars and swaps the console-limited names the API sends for the people's whole display names,
 // for every author, actor and listed person. Anything without a recorded name is left as it is.
 type namedStore struct {
 	store.Store
@@ -23,16 +23,30 @@ func (n *namedStore) Media(ctx context.Context, key string) (string, []byte, err
 	return "", nil, store.ErrNotFound
 }
 
+func (n *namedStore) identities(ctx context.Context, ids []string) map[string]string {
+	for _, id := range ids {
+		ids = append(ids, avatarKey(id))
+	}
+	return n.book.Lookup(ctx, ids)
+}
+
+func applyIdentity(p *store.Person, full map[string]string) {
+	if name := full[p.ID]; name != "" {
+		p.Name = name
+	}
+	if full[avatarKey(p.ID)] != "" {
+		p.Avatar = avatarPath(p.ID)
+	}
+}
+
 func (n *namedStore) fixPosts(ctx context.Context, posts []store.Post) []store.Post {
 	ids := make([]string, 0, len(posts))
 	for _, p := range posts {
 		ids = append(ids, p.Author.ID)
 	}
-	full := n.book.Lookup(ctx, ids)
+	full := n.identities(ctx, ids)
 	for i := range posts {
-		if v := full[posts[i].Author.ID]; v != "" {
-			posts[i].Author.Name = v
-		}
+		applyIdentity(&posts[i].Author, full)
 	}
 	return posts
 }
@@ -42,11 +56,9 @@ func (n *namedStore) fixPeople(ctx context.Context, people []store.Person) []sto
 	for _, p := range people {
 		ids = append(ids, p.ID)
 	}
-	full := n.book.Lookup(ctx, ids)
+	full := n.identities(ctx, ids)
 	for i := range people {
-		if v := full[people[i].ID]; v != "" {
-			people[i].Name = v
-		}
+		applyIdentity(&people[i], full)
 	}
 	return people
 }
@@ -99,9 +111,7 @@ func (n *namedStore) Reply(ctx context.Context, v, id string, np store.NewPost) 
 func (n *namedStore) Profile(ctx context.Context, v, id string) (store.Profile, error) {
 	p, err := n.Store.Profile(ctx, v, id)
 	if err == nil {
-		if full := n.book.Lookup(ctx, []string{p.ID})[p.ID]; full != "" {
-			p.Name = full
-		}
+		applyIdentity(&p.Person, n.identities(ctx, []string{p.ID}))
 	}
 	return p, err
 }
@@ -122,11 +132,9 @@ func (n *namedStore) fixActivity(ctx context.Context, items []store.ActivityItem
 	for _, a := range items {
 		ids = append(ids, a.Person.ID)
 	}
-	full := n.book.Lookup(ctx, ids)
+	full := n.identities(ctx, ids)
 	for i := range items {
-		if v := full[items[i].Person.ID]; v != "" {
-			items[i].Person.Name = v
-		}
+		applyIdentity(&items[i].Person, full)
 	}
 	return items
 }
@@ -138,12 +146,10 @@ func (n *namedStore) Notifications(ctx context.Context, v string, p store.Page) 
 			ids = append(ids, a.ID)
 		}
 	}
-	full := n.book.Lookup(ctx, ids)
+	full := n.identities(ctx, ids)
 	for i := range l {
 		for j := range l[i].Actors {
-			if v := full[l[i].Actors[j].ID]; v != "" {
-				l[i].Actors[j].Name = v
-			}
+			applyIdentity(&l[i].Actors[j], full)
 		}
 	}
 	return l, total, err

@@ -7,6 +7,8 @@ AGPL-3.0-only. See `NOTICE` for the credit to Pretendo Network's Juxtaposition, 
 - `docs/architecture.md`: how it is built, where the data lives, how the storage swap works.
 - `docs/endpoints.md`: every miiverse-api endpoint the web app uses.
 
+The account menu, posts and profiles use your OpenPak avatar after you visit while signed in. Change it in your OpenPak account settings. Images may be cached for five minutes.
+
 ## Run it
 
 Fixture data, no accounts, no network:

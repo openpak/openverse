@@ -66,7 +66,7 @@
       {{if .Me}}
         {{if and (not .Onboard) (not .ReadOnly)}}<a class="btn primary" href="/new">{{template "icon" "plus"}}<span>{{t "nav.newpost"}}</span></a>{{end}}
         <details class="acct" data-menu>
-          <summary class="avatar-btn" aria-label="{{tf "nav.account" .Me.Name}}">{{.Me.Initial}}</summary>
+          <summary class="avatar-btn" aria-label="{{tf "nav.account" .Me.Name}}">{{.Me.Initial}}{{if .Me.Avatar}}<img src="{{.Me.Avatar}}" alt="" width="40" height="40">{{end}}</summary>
           <div class="acct-menu">
             <p class="acct-name">{{.Me.Name}}</p>
             <a href="/me">{{template "icon" "user"}}{{t "menu.profile"}}</a>

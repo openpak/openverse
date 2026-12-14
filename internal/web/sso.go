@@ -108,6 +108,7 @@ func (s *Site) authCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.names.Put(r.Context(), id.ID, name)
+	s.names.Put(r.Context(), avatarKey(id.ID), acct)
 	s.setSession(w, Me{Account: acct, Name: name, ID: id.ID, Rules: id.RulesAccepted})
 	http.Redirect(w, r, localPath(f.Next), http.StatusSeeOther)
 }

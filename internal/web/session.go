@@ -21,6 +21,7 @@ const (
 // openpak.org shows for it, the number OpenVerse knows the person by, and whether they accepted
 // the community rules. Never a password or a token.
 type Me struct {
+	Avatar  string `json:"-"`
 	Account string `json:"a"`
 	Name    string `json:"n"`
 	ID      string `json:"i"`

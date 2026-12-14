@@ -5,7 +5,7 @@
 </div>
 {{if .Data.Saved}}<p class="notice ok" role="status">{{t "settings.saved"}}</p>{{end}}
 {{if .ReadOnly}}<p class="notice warn">{{t "settings.readonly"}}</p>{{end}}
-<form method="post" action="/settings" class="settings">
+<form method="post" action="/settings" class="verse-settings">
   <fieldset class="plain" {{if .ReadOnly}}disabled{{end}}>
   <section class="card" id="activity">
     <h2>{{t "settings.activity"}}</h2>

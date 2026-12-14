@@ -22,8 +22,8 @@ import (
 
 	"github.com/openpak/openverse/internal/i18n"
 	"github.com/openpak/openverse/internal/linkcodes"
-	"github.com/openpak/openverse/internal/pgkv"
 	"github.com/openpak/openverse/internal/names"
+	"github.com/openpak/openverse/internal/pgkv"
 	"github.com/openpak/openverse/internal/store"
 )
 
@@ -190,6 +190,7 @@ func New(cfg Config, st store.Store) (*Site, error) {
 	h("GET /auth/login", s.authLogin)
 	h("GET /auth/callback", s.authCallback)
 	h("GET /auth/logout", s.authLogout)
+	h("GET /avatars/{id}", s.accountAvatar)
 	h("GET /cdn/{path...}", s.cdnProxy)
 	h("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -268,6 +269,13 @@ func (s *Site) parentOff(w http.ResponseWriter, r *http.Request) bool {
 	if v := s.access(r.Context(), m); v.Off {
 		http.Redirect(w, r, "/welcome/off", http.StatusSeeOther)
 		return true
+	}
+	// Populate the avatar mapping for sessions issued before avatar support.
+	if !s.cfg.Demo && s.cfg.CoreURL != "" {
+		key := avatarKey(m.ID)
+		if s.names.Lookup(r.Context(), []string{key})[key] == "" {
+			s.names.Put(r.Context(), key, m.Account)
+		}
 	}
 	return false
 }
@@ -359,6 +367,9 @@ func (s *Site) base(r *http.Request, title string, data any) view {
 	v := view{Title: title, Path: r.URL.Path, Asset: s.asset, OpenPak: s.cfg.OpenPakURL, Contact: s.cfg.ContactEmail, Lang: tr.Lang,
 		SignIn: s.signInOn(), Data: data, Desc: tr.Str("site.desc"), Next: r.URL.RequestURI(), Canonical: s.cfg.PublicURL + r.URL.Path, Site: s.cfg.PublicURL}
 	if m, ok := s.me(r); ok {
+		if !s.cfg.Demo && s.cfg.CoreURL != "" {
+			m.Avatar = avatarPath(m.ID)
+		}
 		v.Me = &m
 		v.Onboard = !m.Rules
 		v.ReadOnly = s.access(r.Context(), m).ReadOnly

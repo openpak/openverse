@@ -317,3 +317,36 @@ func TestRepliesCarryOnlyYeah(t *testing.T) {
 		t.Error("replies keep Yeah")
 	}
 }
+
+func TestOpenPakAvatar(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/media/avatars/demo-account/256" || r.Header.Get("Cookie") != "" {
+			t.Errorf("unexpected avatar request %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Write([]byte("picture"))
+	}))
+	defer up.Close()
+	s := newSite(t)
+	c := signIn(t, s, "")
+	s.cfg.Demo = false
+	s.cfg.CoreURL = up.URL
+	s.cfg.SSOSecret = "test"
+	body := do(t, s, "GET", "/settings", nil, c).Body.String()
+	if !strings.Contains(body, `src="/avatars/1800000001"`) || strings.Contains(body, "demo-account") || !strings.Contains(body, `class="verse-settings"`) {
+		t.Fatal("missing settings form or incorrect account image")
+	}
+	w := do(t, s, "GET", "/avatars/1800000001", nil)
+	if w.Code != 200 || w.Body.String() != "picture" {
+		t.Fatalf("avatar: %d %s", w.Code, w.Body.String())
+	}
+	if w := do(t, s, "GET", "/avatars/123", nil); w.Code != 404 {
+		t.Fatal("unknown person")
+	}
+	s.names.Put(t.Context(), avatarKey("1000000005"), "other")
+	for _, path := range []string{"/posts/p101", "/users/1000000005", "/notifications"} {
+		if !strings.Contains(do(t, s, "GET", path, nil, c).Body.String(), `src="/avatars/1000000005"`) {
+			t.Errorf("missing avatar on %s", path)
+		}
+	}
+}

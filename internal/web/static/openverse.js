@@ -7,7 +7,7 @@
   // A picture that fails to load (a face that was never rendered) leaves the initial showing.
   document.addEventListener('error', function (e) {
     var el = e.target;
-    if (el instanceof HTMLImageElement && el.closest('.av')) { el.remove(); }
+    if (el instanceof HTMLImageElement && el.closest('.av, .avatar-btn')) { el.remove(); }
   }, true);
 
   // Account menu: closes on a click elsewhere and on Escape.
