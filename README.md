@@ -32,3 +32,9 @@ Community results form. Only the community ID is included in the link.
 The website authenticates the player and resolves supported catalogue
 games and devices. If no game matches, choose one manually. Deploy the
 matching website pilot before enabling this build. OpenVerse stores no votes.
+
+Community event links open a new, unsent post. The composer accepts only
+a matching game and a numeric public cup or rotation reference. It builds
+the OpenKart link or OpenSplat schedule and UTC start locally. Sign-in,
+posting restrictions and the spoiler option still apply. The user can edit
+or discard the draft before sending.

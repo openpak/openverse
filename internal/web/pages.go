@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/openpak/openverse/internal/store"
@@ -463,6 +464,25 @@ type composeData struct {
 	Picked    string // the game chosen on a family's composer
 }
 
+// Only fixed public destinations can prefill a composer. No arbitrary
+// supplied URL, player data, chat message or invitation is accepted.
+func publicEventLink(game, ref string) string {
+	kind, id, ok := strings.Cut(ref, "-")
+	n, err := strconv.ParseUint(id, 10, 32)
+	if !ok || err != nil || n == 0 || strconv.FormatUint(n, 10) != id {
+		return ""
+	}
+	switch {
+	case kind == "mk8" && game == "Mario Kart 8":
+		return "https://kart.openpak.org/tournaments/" + id
+	case kind == "mk8d" && game == "Mario Kart 8 Deluxe":
+		return "https://kart.openpak.org/mk8d/tournaments/" + id
+	case kind == "s3" && game == "Splatoon 3":
+		return time.Unix(int64(n), 0).UTC().Format("2006-01-02 15:04 UTC") + " · https://splat.openpak.org/"
+	}
+	return ""
+}
+
 func (s *Site) compose(w http.ResponseWriter, r *http.Request) {
 	me, ok := s.need(w, r)
 	if !ok {
@@ -476,6 +496,9 @@ func (s *Site) compose(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.Community = &com
+		if !d.ReadOnly && !com.Family {
+			d.Body = publicEventLink(com.Name, r.URL.Query().Get("event"))
+		}
 	} else {
 		bd, err := s.browse(r, "/new", "/new?community=%s", false)
 		if err != nil {
