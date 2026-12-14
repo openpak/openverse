@@ -110,7 +110,12 @@ const webOnlyPID = 1800000000
 
 // avatarFor is the Mii face of a console player; a web-only person has none, so the page draws their initial.
 func avatarFor(pid int64, given string) string {
-	if pid >= webOnlyPID && pid != OfficialPID {
+	// Official expressions share the same art. Version the URL because
+	// the Mii CDN caches the old pixels for a day after a replacement.
+	if pid == OfficialPID {
+		return "/cdn/mii/" + pidStr(pid) + "/normal_face.png?v=relay"
+	}
+	if pid >= webOnlyPID {
 		return ""
 	}
 	if k := mediaKey(given); k != "" {

@@ -56,7 +56,7 @@ func TestWebOnlyPeopleHaveNoMiiImage(t *testing.T) {
 	if avatarFor(1800000044, "https://x/cdn/mii/1800000044/normal_face.png") != "" {
 		t.Error("web-only person should show an initial, not a missing picture")
 	}
-	if avatarFor(OfficialPID, "") == "" {
+	if avatarFor(OfficialPID, "") != "/cdn/mii/2000000000/normal_face.png?v=relay" {
 		t.Error("the official account has an avatar")
 	}
 }
