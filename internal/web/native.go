@@ -1,0 +1,138 @@
+package web
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"github.com/openpak/openverse/internal/store"
+	"net/http"
+	"os"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+)
+
+var nativeCommunityID = regexp.MustCompile("^[0-9]{1,24}$")
+var nativePostID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,128}$")
+
+// The authenticated account service supplies the same identity as the SSO
+// exchange. No website session cookie or guest fallback is used here.
+func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	key := os.Getenv("COMMUNITY_VERSE_KEY")
+	if key == "" || subtle.ConstantTimeCompare([]byte(key), []byte(r.Header.Get("X-Community-Key"))) != 1 {
+		http.NotFound(w, r)
+		return
+	}
+	var in struct {
+		Account, Name, Community, Action, Post, Body string
+		PID                                          *int64
+		Spoiler                                      bool
+		Page                                         int
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&in) != nil || !nativeCommunityID.MatchString(in.Community) || in.Page < 0 || in.Page > 10000 {
+		w.WriteHeader(400)
+		return
+	}
+	ok := false
+	for _, a := range strings.Split(os.Getenv("COMMUNITY_ACCOUNT_IDS"), ",") {
+		if in.Account != "" && strings.TrimSpace(a) == in.Account {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		w.WriteHeader(403)
+		return
+	}
+	ctx := r.Context()
+	id, err := s.store.Resolve(ctx, in.Account, in.Name, in.PID)
+	if err != nil || id.ID == "" {
+		w.WriteHeader(503)
+		return
+	}
+	v, err := s.store.Viewer(ctx, id.ID)
+	if err != nil || v.Off {
+		w.WriteHeader(403)
+		return
+	}
+	com, err := s.store.Community(ctx, id.ID, in.Community)
+	if err != nil || com.ID != in.Community {
+		w.WriteHeader(404)
+		return
+	}
+	canWrite := id.RulesAccepted && !v.ReadOnly && com.Open && !com.Family
+	fail := func(err error) {
+		switch {
+		case errors.Is(err, store.ErrForbidden):
+			w.WriteHeader(403)
+		case errors.Is(err, store.ErrNotFound):
+			w.WriteHeader(404)
+		case errors.Is(err, store.ErrRateLimit):
+			w.WriteHeader(429)
+		case errors.Is(err, store.ErrRejected):
+			w.WriteHeader(400)
+		default:
+			w.WriteHeader(503)
+		}
+	}
+	page := pageFor(max(1, in.Page))
+	var posts []store.Post
+	if in.Action == "reply" || in.Action == "thread" {
+		if !nativePostID.MatchString(in.Post) {
+			w.WriteHeader(400)
+			return
+		}
+		parent, e := s.store.Post(ctx, id.ID, in.Post)
+		if e != nil || parent.Removed || parent.ParentID != "" || parent.Community.ID != com.ID {
+			w.WriteHeader(404)
+			return
+		}
+		if in.Action == "thread" {
+			posts, err = s.store.Replies(ctx, id.ID, in.Post, false)
+			posts = append([]store.Post{parent}, posts...)
+		}
+	}
+	switch in.Action {
+	case "fresh", "popular":
+		posts, err = s.store.CommunityPosts(ctx, id.ID, com.ID, in.Action == "popular", page)
+	case "thread":
+	case "post", "reply":
+		if !canWrite {
+			w.WriteHeader(403)
+			return
+		}
+		n := store.NewPost{Body: strings.TrimSpace(in.Body), Spoiler: in.Spoiler}
+		if n.Body == "" || utf8.RuneCountInString(n.Body) > bodyMax {
+			w.WriteHeader(400)
+			return
+		}
+		s.names.Put(ctx, id.ID, in.Name)
+		s.names.Put(ctx, avatarKey(id.ID), in.Account)
+		var p store.Post
+		if in.Action == "reply" {
+			p, err = s.store.Reply(ctx, id.ID, in.Post, n)
+		} else {
+			p, err = s.store.CreatePost(ctx, id.ID, com.ID, n)
+		}
+		posts = []store.Post{p}
+	default:
+		w.WriteHeader(400)
+		return
+	}
+	if err != nil {
+		fail(err)
+		return
+	}
+	items := make([]map[string]any, 0, len(posts))
+	for _, p := range posts {
+		if p.Removed {
+			continue
+		}
+		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahs": p.Yeahs, "created": p.Created})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize})
+}

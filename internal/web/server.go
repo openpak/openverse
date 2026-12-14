@@ -153,6 +153,7 @@ func New(cfg Config, st store.Store) (*Site, error) {
 	h := s.mux.HandleFunc
 	h("GET /{$}", s.home)
 	h("GET /", func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, store.ErrNotFound) })
+	h("POST /internal/community/verse", s.nativeCommunity)
 	h("GET /communities", s.communities)
 	h("GET /communities/{id}", s.community)
 	h("GET /communities/{id}/related", s.related)

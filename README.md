@@ -43,3 +43,9 @@ During the pilot, set COMMUNITY_ACCOUNT_IDS to the same comma-separated
 OpenPak account UUIDs as the account website. Only signed-in invited players
 with write access see the game report shortcut. The website independently
 checks access on every report.
+
+The native Community integration uses POST /internal/community/verse from
+the authenticated account website. Configure COMMUNITY_VERSE_KEY on both
+services and match their invitation lists. The private endpoint resolves
+the same identity as sign-in and checks access and posting rules. Fresh
+and popular feeds, threads, text posts and replies use the OpenVerse store.
