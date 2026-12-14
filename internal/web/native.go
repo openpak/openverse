@@ -96,6 +96,33 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch in.Action {
+	case "profile":
+		if r.Header.Get("X-Community-Projection") != "handle" {
+			w.WriteHeader(404)
+			return
+		}
+		if !nativePostID.MatchString(in.Post) {
+			w.WriteHeader(400)
+			return
+		}
+		p, e := s.store.Post(ctx, id.ID, in.Post)
+		if e != nil || p.Removed || p.Community.ID != com.ID {
+			w.WriteHeader(404)
+			return
+		}
+		key := avatarKey(p.Author.ID)
+		account := s.names.Lookup(ctx, []string{key})[key]
+		if account == "" && p.Author.ID == id.ID {
+			account = in.Account
+		}
+		if account == "" {
+			w.WriteHeader(404)
+			return
+		}
+		// Only the authenticated website consumes this binding. The feed never contains it.
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"account": account})
+		return
 	case "fresh", "popular":
 		posts, err = s.store.CommunityPosts(ctx, id.ID, com.ID, in.Action == "popular", page)
 	case "thread":

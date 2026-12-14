@@ -16,6 +16,7 @@ func TestNativeCommunity(t *testing.T) {
 		body, _ := json.Marshal(map[string]string{"account": "demo-account", "name": "Demo", "community": community, "post": post, "action": action, "body": "Sample native post"})
 		req := httptest.NewRequest("POST", "/internal/community/verse", strings.NewReader(string(body)))
 		req.Header.Set("X-Community-Key", key)
+		req.Header.Set("X-Community-Projection", "handle")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
 		if w.Code != status {
@@ -32,6 +33,13 @@ func TestNativeCommunity(t *testing.T) {
 	call("fresh", "103", "", "", 404)
 	p := call("post", "103", "", "test-only", 200)["posts"].([]any)[0].(map[string]any)
 	id := p["id"].(string)
+	call("profile", "115", id, "test-only", 404)
+	if got := call("profile", "103", id, "test-only", 200); got["account"] != "demo-account" {
+		t.Fatal("wrong author")
+	}
+	if _, ok := p["account"]; ok {
+		t.Fatal("internal identity in feed")
+	}
 	call("reply", "115", id, "test-only", 404)
 	call("reply", "103", id, "test-only", 200)
 	thread := call("thread", "103", id, "test-only", 200)["posts"].([]any)
