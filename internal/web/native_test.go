@@ -16,7 +16,7 @@ func TestNativeCommunity(t *testing.T) {
 		body, _ := json.Marshal(map[string]string{"account": "demo-account", "name": "Demo", "community": community, "post": post, "action": action, "body": "Sample native post"})
 		req := httptest.NewRequest("POST", "/internal/community/verse", strings.NewReader(string(body)))
 		req.Header.Set("X-Community-Key", key)
-		req.Header.Set("X-Community-Projection", "handle")
+		req.Header.Set("X-Community-Projection", "cards-v2")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, req)
 		if w.Code != status {

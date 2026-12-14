@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -95,9 +97,11 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 			posts = append([]store.Post{parent}, posts...)
 		}
 	}
+	cards := r.Header.Get("X-Community-Projection") == "cards-v2"
 	switch in.Action {
 	case "profile":
-		if r.Header.Get("X-Community-Projection") != "handle" {
+
+		if !cards && r.Header.Get("X-Community-Projection") != "handle" {
 			w.WriteHeader(404)
 			return
 		}
@@ -108,6 +112,10 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		p, e := s.store.Post(ctx, id.ID, in.Post)
 		if e != nil || p.Removed || p.Community.ID != com.ID {
 			w.WriteHeader(404)
+			return
+		}
+		if cards {
+			json.NewEncoder(w).Encode(s.nativeBinding(ctx, p, id.ID, in.Account))
 			return
 		}
 		key := avatarKey(p.Author.ID)
@@ -153,13 +161,37 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
+	bindings := map[string]map[string]string{}
 	items := make([]map[string]any, 0, len(posts))
 	for _, p := range posts {
 		if p.Removed {
 			continue
 		}
+		if cards {
+			bindings[p.ID] = s.nativeBinding(ctx, p, id.ID, in.Account)
+		}
 		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahs": p.Yeahs, "created": p.Created})
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize})
+	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}
+	if cards {
+		result["bindings"] = bindings
+	}
+	json.NewEncoder(w).Encode(result)
+}
+
+// Only the account service can request this projection. For console authors
+// resolve the active console link on each read, even if an old avatar exists.
+func (s *Site) nativeBinding(ctx context.Context, p store.Post, viewer, account string) map[string]string {
+	if p.Official {
+		return map[string]string{"service": "pakka"}
+	}
+	if pid, err := strconv.ParseInt(p.Author.ID, 10, 64); err == nil && pid > 0 && pid < 1800000000 {
+		return map[string]string{"console": p.Author.ID}
+	}
+	if p.Author.ID != viewer {
+		key := avatarKey(p.Author.ID)
+		account = s.names.Lookup(ctx, []string{key})[key]
+	}
+	return map[string]string{"account": account}
 }

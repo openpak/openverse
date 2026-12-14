@@ -51,3 +51,5 @@ the same identity as sign-in and checks access and posting rules. Fresh
 and popular feeds, threads, text posts and replies use the OpenVerse store.
 
 The Community bridge can resolve a visible post's linked author for an authenticated website profile projection. The profile action requires the projection header and a post in the requested game. It uses the SSO or native account binding and never matches display names. Keep the bridge private and use the website's filtered player card for clients.
+
+The cards-v2 projection supplies private per-post bindings to the website only. The website resolves console authors through active Wii U links and web authors through their sign-in bindings. Clients receive verified handles. Official posts have a service card.
