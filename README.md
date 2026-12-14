@@ -24,3 +24,11 @@ Against a real miiverse-api, copy `example.env`. The API needs `PN_MIIVERSE_API_
 ```sh
 go vet ./... && go test ./...
 ```
+
+### OpenPak compatibility pilot
+
+Signed-in players on writable community pages can open the OpenPak
+Community results form. Only the community ID is included in the link.
+The website authenticates the player and resolves supported catalogue
+games and devices. If no game matches, choose one manually. Deploy the
+matching website pilot before enabling this build. OpenVerse stores no votes.
