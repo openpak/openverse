@@ -9,7 +9,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/openverse ./cmd/openverse
 
 FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
-RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 65532 -h /app app
+RUN apk add --no-cache ca-certificates tzdata ffmpeg && adduser -D -u 65532 -h /app app
 COPY --from=build /out/openverse /app/openverse
 USER 65532:65532
 ENV OPENVERSE_ADDR=:20195

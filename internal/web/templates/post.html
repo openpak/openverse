@@ -39,12 +39,14 @@
   {{end}}
   </div>
   {{if .Data.CanReply}}
-  <form method="post" action="/posts/{{.Data.Post.ID}}/reply" class="card composer reply-box" id="reply" data-composer>
+  <form method="post" action="/posts/{{.Data.Post.ID}}/reply" class="card composer reply-box" id="reply" enctype="multipart/form-data" data-composer>
     <input type="hidden" name="kind" value="text" data-kind>
     <input type="hidden" name="painting" value="" data-painting>
     {{if .Data.Error}}<p class="notice bad" role="alert">{{.Data.Error}}</p>{{end}}
     <label for="reply-body" class="reply-label">{{tf "post.reply_to" .Data.Post.Author.Name}}</label>
     <textarea id="reply-body" name="body" maxlength="{{.Data.Max}}" rows="3" placeholder="{{t "post.reply_placeholder"}}" data-body>{{.Data.ReplyDraft}}</textarea>
+  {{if clipDir}}<label class="clip-picker">Video <input type="file" name="video" accept="video/mp4,.mp4"> <small>{{clipHint}} Add a caption.</small></label>{{end}}
+
     <div class="composer-foot">
       <span class="muted counter" data-counter aria-live="polite">{{.Data.Max}}</span>
       <button type="submit" class="btn primary">{{t "post.reply"}}</button>

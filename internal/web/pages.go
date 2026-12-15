@@ -546,8 +546,12 @@ func (s *Site) createPost(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
-	if err := r.ParseForm(); err != nil {
+	release, allowed := reserveComposer(w, r)
+	if !allowed {
+		return
+	}
+	defer release()
+	if err := parseComposer(w, r); err != nil {
 		http.Error(w, s.tr(r).Str("err.big"), http.StatusRequestEntityTooLarge)
 		return
 	}
@@ -568,8 +572,17 @@ func (s *Site) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg == "" {
+		clip, valid := formClip(w, r)
+		if !valid {
+			return
+		}
+		defer clip.close()
 		var p store.Post
 		if p, err = s.store.CreatePost(r.Context(), me.ID, id, n); err == nil {
+			if err := clip.attach(p.ID); err != nil {
+				http.Error(w, "Post published without video", 500)
+				return
+			}
 			http.Redirect(w, r, "/posts/"+url.PathEscape(p.ID), http.StatusSeeOther)
 			return
 		}
@@ -654,16 +667,29 @@ func (s *Site) reply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
-	if err := r.ParseForm(); err != nil {
+	release, allowed := reserveComposer(w, r)
+	if !allowed {
+		return
+	}
+	defer release()
+	if err := parseComposer(w, r); err != nil {
 		http.Error(w, s.tr(r).Str("err.big"), http.StatusRequestEntityTooLarge)
 		return
 	}
 	id := r.PathValue("id")
 	n, msg := s.readPost(r)
 	if msg == "" {
+		clip, valid := formClip(w, r)
+		if !valid {
+			return
+		}
+		defer clip.close()
 		p, err := s.store.Reply(r.Context(), me.ID, id, n)
 		if err == nil {
+			if err := clip.attach(p.ID); err != nil {
+				http.Error(w, "Post published without video", 500)
+				return
+			}
 			http.Redirect(w, r, "/posts/"+url.PathEscape(id)+"#post-"+url.PathEscape(p.ID), http.StatusSeeOther)
 			return
 		}
@@ -736,6 +762,7 @@ func (s *Site) deletePost(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	removeClip(id)
 	if p.ParentID != "" {
 		http.Redirect(w, r, "/posts/"+url.PathEscape(p.ParentID), http.StatusSeeOther)
 		return

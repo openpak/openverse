@@ -53,3 +53,9 @@ and popular feeds, threads, text posts and replies use the OpenVerse store.
 The Community bridge can resolve a visible post's linked author for an authenticated website profile projection. The profile action requires the projection header and a post in the requested game. It uses the SSO or native account binding and never matches display names. Keep the bridge private and use the website's filtered player card for clients.
 
 The cards-v2 projection supplies private per-post bindings to the website only. The website resolves console authors through active Wii U links and web authors through their sign-in bindings. Clients receive verified handles. Official posts have a service card.
+
+### Video clips
+
+Set OPENVERSE_CLIP_DIR to a persistent, writable directory outside the web root and install ffmpeg and ffprobe (included in the container). Without this setting video uploads are disabled. Mount the directory for UID 65532 and back it up with post data. Run a single writer. The pilot admits up to 512 clips and processes one upload at a time. Monitor storage and clean up stale upload directories while stopped. Deleting through OpenVerse removes the corresponding file. External removals and parent deletions restrict playback but can leave orphaned files.
+
+Public posts and replies accept one captioned MP4 up to 16 MiB and 60 seconds with H.264 up to 1080p and optional AAC. The service remuxes the selected tracks. Legacy consoles receive the caption. Run go test ./... with FFmpeg including libx264 to exercise the media test.

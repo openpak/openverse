@@ -8,7 +8,7 @@
 {{if .Data.ReadOnly}}
 <div class="card empty-state">{{template "icon" "lock"}}<h2>{{t "compose.off_h"}}</h2><p>{{t "compose.off_p"}}</p><a class="btn" href="/communities/{{.Data.Community.ID}}">{{tf "post.back_to" .Data.Community.Name}}</a></div>
 {{else}}
-<form method="post" action="/new" class="card composer" data-composer>
+<form method="post" action="/new" class="card composer" enctype="multipart/form-data" data-composer>
   {{if .Data.Community.Family}}
   <label class="game-label" for="game">{{t "compose.game"}}</label>
   <select id="game" name="community" class="game-pick" required>
@@ -27,6 +27,8 @@
   </div>
   <label class="sr" for="body">{{t "compose.label"}}</label>
   <textarea id="body" name="body" maxlength="{{.Data.Max}}" rows="5" placeholder="{{t "compose.placeholder"}}" data-body>{{.Data.Body}}</textarea>
+  {{if clipDir}}<label class="clip-picker">Video <input type="file" name="video" accept="video/mp4,.mp4"> <small>{{clipHint}} Add a caption.</small></label>{{end}}
+
   <div class="paint" data-pane="painting" hidden>
     <p class="muted">{{t "compose.draw_help"}}</p>
     <canvas class="pad" width="320" height="120" data-canvas aria-label="{{t "compose.pad"}}"></canvas>

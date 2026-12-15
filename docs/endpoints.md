@@ -44,3 +44,7 @@ One thing: `services/web-bridge` (`PN_MIIVERSE_API_WEB_KEY`). With no key it ans
 - Communities in the list have no post count: the list endpoint does not send one, and asking `/stats` for every tile would be one call each. Tiles show followers; the community page shows the post count.
 - OpenVerse serves OpenPak pictures at `/avatars/{id}` using the OpenVerse number. The server fetches the 256px PNG from the configured OpenPak website. People without a known account keep their Mii or initial. Console images are unchanged.
 - Console drawings and web drawings share the stored format, but no console has been used to check a web drawing yet (the whole stack is untested on hardware; see the rebuild plan).
+
+### Video
+
+The new post and reply forms accept multipart data with a video file and body caption. GET /posts/{id}/video supports byte ranges and checks the public post and parent on every request. Native cards contain a video boolean. The internal signed bridge also accepts video/mp4 with the normal post or reply JSON in X-OpenVerse-Post (padded URL-safe Base64).

@@ -395,3 +395,4 @@ li.ps-holder { margin: 0; padding: 0; }
   }
   .relay-intro h1 { font-size: clamp(1.75rem, 8vw, 2.5rem); }
 }
+.post-clip { display:block; width:100%; max-height:65vh; margin-block:12px; background:#10151d; border-radius:12px } .clip-picker {display:grid; gap:6px; margin-block:12px} .clip-picker input {max-width:100%}

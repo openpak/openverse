@@ -32,9 +32,10 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		Spoiler                                      bool
 		Page                                         int
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	metadata, video := nativeInput(w, r)
+	dec := json.NewDecoder(metadata)
 	dec.DisallowUnknownFields()
-	if dec.Decode(&in) != nil || !nativeCommunityID.MatchString(in.Community) || in.Page < 0 || in.Page > 10000 {
+	if dec.Decode(&in) != nil || (video != nil && in.Action != "post" && in.Action != "reply") || !nativeCommunityID.MatchString(in.Community) || in.Page < 0 || in.Page > 10000 {
 		w.WriteHeader(400)
 		return
 	}
@@ -144,6 +145,11 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(400)
 			return
 		}
+		clip, valid := stageClip(w, r, video)
+		if !valid {
+			return
+		}
+		defer clip.close()
 		s.names.Put(ctx, id.ID, in.Name)
 		s.names.Put(ctx, avatarKey(id.ID), in.Account)
 		var p store.Post
@@ -151,6 +157,9 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 			p, err = s.store.Reply(ctx, id.ID, in.Post, n)
 		} else {
 			p, err = s.store.CreatePost(ctx, id.ID, com.ID, n)
+		}
+		if err == nil {
+			err = clip.attach(p.ID)
 		}
 		posts = []store.Post{p}
 	default:
@@ -170,7 +179,7 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		if cards {
 			bindings[p.ID] = s.nativeBinding(ctx, p, id.ID, in.Account)
 		}
-		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahs": p.Yeahs, "created": p.Created})
+		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahs": p.Yeahs, "created": p.Created})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}
