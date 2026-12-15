@@ -160,6 +160,14 @@ func (w wirePost) toStore(viewer string) store.Post {
 		Official: w.Author.PID == OfficialPID}
 	if w.Body != nil {
 		p.Body = *w.Body
+		// Official announcements include a discussion footer for distribution
+		// outside OpenVerse. Here the reader is already on that post.
+		if p.Official && p.ID != "" {
+			footer := "\nDiscuss: https://verse.openpak.org/posts/" + p.ID
+			if body, ok := strings.CutSuffix(strings.TrimRight(p.Body, " \r\n"), footer); ok && strings.TrimSpace(body) != "" {
+				p.Body = strings.TrimRight(body, " \r\n")
+			}
+		}
 	}
 	if w.ParentID != nil {
 		p.ParentID = *w.ParentID

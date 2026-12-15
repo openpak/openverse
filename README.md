@@ -63,3 +63,5 @@ Public posts and replies accept one captioned MP4 up to 16 MiB and 60 seconds wi
 The same directory and 512-file limit cover GIF, PNG and JPEG attachments up to 8 MiB. OpenVerse re-encodes images and bounds the frame count and total canvas pixels before decoding GIFs. Link cards use the first eligible HTTP or HTTPS URL without fetching the destination.
 
 OpenVerse hearts are shared between the app and website. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.
+
+Official announcements can include a discussion link for other distribution channels. The web and native feeds omit that footer only when it links to the same post. Stored messages and links to other posts remain intact.

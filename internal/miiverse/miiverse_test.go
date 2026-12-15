@@ -174,3 +174,27 @@ func TestConsolesComeFromTheDescription(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyRemoveOfficialDiscussionSelfLink(t *testing.T) {
+	const footer = "\nDiscuss: https://verse.openpak.org/posts/pk123"
+	const news = "News https://openpak.org/"
+	for _, tc := range []struct {
+		official   bool
+		body, want string
+	}{
+		{true, news + footer, news},
+		{true, news + "\r\n" + footer + "\n", news},
+		{false, news + footer, news + footer},
+		{true, news + footer + "4", news + footer + "4"},
+		{true, news + footer + "\nMore", news + footer + "\nMore"},
+		{true, "Discuss: https://verse.openpak.org/posts/pk123", "Discuss: https://verse.openpak.org/posts/pk123"},
+	} {
+		w := wirePost{ID: "pk123", Body: &tc.body}
+		if tc.official {
+			w.Author.PID = OfficialPID
+		}
+		if got := w.toStore("").Body; got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+}
