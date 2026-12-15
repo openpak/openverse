@@ -40,11 +40,27 @@ func TestNativeCommunity(t *testing.T) {
 	if _, ok := p["account"]; ok {
 		t.Fatal("internal identity in feed")
 	}
+	call("yeah", "115", id, "test-only", 404)
+	for _, action := range []string{"yeah", "yeah", "unyeah", "unyeah"} {
+		got := call(action, "103", id, "test-only", 200)["posts"].([]any)[0].(map[string]any)
+		want := 0.0
+		if action == "yeah" {
+			want = 1
+		}
+		if got["yeahs"] != want || got["yeahed"] != (want == 1) {
+			t.Fatalf("wrong reaction: %v", got)
+		}
+	}
 	call("reply", "115", id, "test-only", 404)
 	call("reply", "103", id, "test-only", 200)
 	thread := call("thread", "103", id, "test-only", 200)["posts"].([]any)
 	if len(thread) != 2 {
 		t.Fatal(len(thread))
+	}
+	reply := thread[1].(map[string]any)["id"].(string)
+	call("yeah", "103", reply, "test-only", 200)
+	if call("thread", "103", id, "test-only", 200)["posts"].([]any)[1].(map[string]any)["yeahed"] != true {
+		t.Fatal("missing reply heart")
 	}
 	feed := call("fresh", "103", "", "test-only", 200)["posts"].([]any)
 	if len(feed) == 0 || feed[0].(map[string]any)["body"] != "Sample native post" {

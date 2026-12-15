@@ -61,3 +61,5 @@ Set OPENVERSE_CLIP_DIR to a persistent, writable directory outside the web root 
 Public posts and replies accept one captioned MP4 up to 16 MiB and 60 seconds with H.264 up to 1080p and optional AAC. The service remuxes the selected tracks. Legacy consoles receive the caption. Run go test ./... with FFmpeg including libx264 to exercise the media test.
 
 The same directory and 512-file limit cover GIF, PNG and JPEG attachments up to 8 MiB. OpenVerse re-encodes images and bounds the frame count and total canvas pixels before decoding GIFs. Link cards use the first eligible HTTP or HTTPS URL without fetching the destination.
+
+OpenVerse hearts are shared between the app and website. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.

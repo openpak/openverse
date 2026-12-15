@@ -66,7 +66,8 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 		return
 	}
-	canWrite := id.RulesAccepted && !v.ReadOnly && com.Open && !com.Family
+	canReact := id.RulesAccepted && !v.ReadOnly && !com.Family
+	canWrite := canReact && com.Open
 	fail := func(err error) {
 		switch {
 		case errors.Is(err, store.ErrForbidden):
@@ -100,6 +101,33 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 	}
 	cards := r.Header.Get("X-Community-Projection") == "cards-v2"
 	switch in.Action {
+	case "yeah", "unyeah":
+		if !canReact {
+			w.WriteHeader(403)
+			return
+		}
+		if !nativePostID.MatchString(in.Post) {
+			w.WriteHeader(400)
+			return
+		}
+		p, e := s.store.Post(ctx, id.ID, in.Post)
+		if e != nil || p.Removed || p.Community.ID != com.ID {
+			w.WriteHeader(404)
+			return
+		}
+		if p.ParentID != "" {
+			parent, e := s.store.Post(ctx, id.ID, p.ParentID)
+			if e != nil || parent.Removed || parent.Community.ID != com.ID {
+				w.WriteHeader(404)
+				return
+			}
+		}
+		add := in.Action == "yeah"
+		if p.Yeahed != add {
+			p.Yeahs, err = s.store.Yeah(ctx, id.ID, p.ID, add)
+			p.Yeahed = add
+		}
+		posts = []store.Post{p}
 	case "profile":
 
 		if !cards && r.Header.Get("X-Community-Projection") != "handle" {
@@ -179,10 +207,10 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		if cards {
 			bindings[p.ID] = s.nativeBinding(ctx, p, id.ID, in.Account)
 		}
-		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahs": p.Yeahs, "created": p.Created})
+		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahed": p.Yeahed, "yeahs": p.Yeahs, "created": p.Created})
 	}
 	w.Header().Set("Content-Type", "application/json")
-	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}
+	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "canReact": canReact, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}
 	if cards {
 		result["bindings"] = bindings
 	}
