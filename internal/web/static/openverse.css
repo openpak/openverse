@@ -142,7 +142,7 @@ main .post-sub a:hover { color: var(--ink); text-decoration: underline; }
 .spoiler summary { list-style: none; cursor: pointer; margin-bottom: 12px; }
 .spoiler summary::-webkit-details-marker { display: none; }
 .spoiler[open] summary { display: none; }
-.post-actions { display: flex; align-items: center; gap: 4px; margin: 0 -8px; padding-top: 4px; border-top: 1px solid var(--line); }
+.post-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 -8px; padding-top: 4px; border-top: 1px solid var(--line); }
 .act-form { margin: 0; }
 .act, main button.act, main a.act { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; box-shadow: none;
        color: var(--muted); font-family: var(--font-ui); font-weight: 700; font-size: .9rem; text-decoration: none; cursor: pointer; }

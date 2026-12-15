@@ -14,6 +14,9 @@ import (
 )
 
 const schema = `
+CREATE TABLE IF NOT EXISTS openverse_reactions (post text NOT NULL, root text NOT NULL, actor bytea NOT NULL, emoji text NOT NULL, PRIMARY KEY(post,emoji,actor));
+CREATE INDEX IF NOT EXISTS openverse_reactions_actor ON openverse_reactions(actor);
+CREATE INDEX IF NOT EXISTS openverse_reactions_root ON openverse_reactions(root);
 CREATE TABLE IF NOT EXISTS ui_kv (
 	key        text PRIMARY KEY,
 	value      text NOT NULL,

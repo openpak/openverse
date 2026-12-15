@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/openpak/openverse/internal/pgkv"
 	"github.com/openpak/openverse/internal/store"
 )
 
@@ -20,6 +21,8 @@ const bodyMax = 280
 
 // PostView is a post as a card needs it.
 type PostView struct {
+	Reactions pgkv.Summary
+	CanReact  bool
 	store.Post
 	Signed   bool // the visitor is signed in (Yeah and reply are offered)
 	ReadOnly bool // a supervised account that may read but not act
@@ -28,10 +31,16 @@ type PostView struct {
 	Back     string
 }
 
-func postViews(posts []store.Post, me *Me, ro, detail bool, back string) []PostView {
+func (s *Site) postViews(r *http.Request, posts []store.Post, me *Me, ro, detail bool, back string) []PostView {
+	account := ""
+	if me != nil {
+		account = me.Account
+	}
+	summaries, err := s.reactionSummary(r.Context(), account, posts)
+	enabled := s.reactions != nil && err == nil && me != nil && me.Rules && !ro
 	out := make([]PostView, 0, len(posts))
 	for _, p := range posts {
-		out = append(out, PostView{Post: p, Signed: me != nil, ReadOnly: ro, Mine: me != nil && me.ID == p.Author.ID, Detail: detail, Back: back})
+		out = append(out, PostView{Post: p, Reactions: summaries[p.ID], CanReact: enabled && !p.Removed, Signed: me != nil, ReadOnly: ro, Mine: me != nil && me.ID == p.Author.ID, Detail: detail, Back: back})
 	}
 	return out
 }
@@ -316,7 +325,7 @@ func (s *Site) community(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	d := communityData{Pilot: pilot, Community: com, Items: postViews(posts, me, ro, false, r.URL.RequestURI()), Popular: popular, Signed: me != nil,
+	d := communityData{Pilot: pilot, Community: com, Items: s.postViews(r, posts, me, ro, false, r.URL.RequestURI()), Popular: popular, Signed: me != nil,
 		CanPost: com.Open && !ro, ReadOnly: ro, Pager: pager(page, len(posts) == pageSize, base), Game: game, PostTo: id, RecentURL: recent, PopularURL: pop}
 	if game != "" {
 		d.PostTo = game
@@ -361,7 +370,7 @@ func (s *Site) feed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := "/feed?scope=" + scope
-	s.renderKey(w, r, http.StatusOK, "feed", "nav.feed", feedData{Scope: scope, Posts: postViews(posts, &me, s.readOnly(r, &me), false, r.URL.RequestURI()), Pager: pager(page, len(posts) == pageSize, base)})
+	s.renderKey(w, r, http.StatusOK, "feed", "nav.feed", feedData{Scope: scope, Posts: s.postViews(r, posts, &me, s.readOnly(r, &me), false, r.URL.RequestURI()), Pager: pager(page, len(posts) == pageSize, base)})
 }
 
 // ActivityRow is an activity post with whether the viewer may remove it.
@@ -651,7 +660,7 @@ func (s *Site) showPost(w http.ResponseWriter, r *http.Request, status int, msg,
 	}
 	back := "/posts/" + url.PathEscape(id)
 	ro := s.readOnly(r, me)
-	d := postData{Post: postViews([]store.Post{p}, me, ro, true, back)[0], Replies: postViews(replies, me, ro, true, back), Newest: newest,
+	d := postData{Post: s.postViews(r, []store.Post{p}, me, ro, true, back)[0], Replies: s.postViews(r, replies, me, ro, true, back), Newest: newest,
 		CanReply: me != nil && !ro && !p.Removed, Error: msg, ReplyDraft: draft, Max: bodyMax, Reported: r.URL.Query().Get("reported") == "1"}
 	v := s.base(r, s.tr(r).F("post.title", p.Author.Name), d)
 	if p.Body != "" {
@@ -763,6 +772,12 @@ func (s *Site) deletePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	removeClip(id)
+	if s.reactions != nil {
+		if err := s.reactions.DeletePostReactions(r.Context(), id); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	if p.ParentID != "" {
 		http.Redirect(w, r, "/posts/"+url.PathEscape(p.ParentID), http.StatusSeeOther)
 		return
@@ -876,7 +891,7 @@ func (s *Site) profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if posts != nil || tab == "posts" || tab == "yeahs" {
-		d.Items = postViews(posts, me, ro, false, r.URL.RequestURI())
+		d.Items = s.postViews(r, posts, me, ro, false, r.URL.RequestURI())
 		d.Pager = pager(page, len(posts) == pageSize, base)
 	}
 	v := s.base(r, pr.Name, d)
@@ -1038,7 +1053,7 @@ func (s *Site) topic(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	d := map[string]any{"Tag": tag, "Items": postViews(posts, me, s.readOnly(r, me), false, r.URL.RequestURI()),
+	d := map[string]any{"Tag": tag, "Items": s.postViews(r, posts, me, s.readOnly(r, me), false, r.URL.RequestURI()),
 		"Pager": pager(page, len(posts) == pageSize, "/topics?topic_tag="+url.QueryEscape(tag))}
 	s.render(w, r, http.StatusOK, "topic", tag, d)
 }

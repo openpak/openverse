@@ -27,10 +27,10 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Account, Name, Community, Action, Post, Body string
-		PID                                          *int64
-		Spoiler                                      bool
-		Page                                         int
+		Account, Name, Community, Action, Post, Body, Emoji string
+		PID                                                 *int64
+		Spoiler                                             bool
+		Page                                                int
 	}
 	metadata, video := nativeInput(w, r)
 	dec := json.NewDecoder(metadata)
@@ -101,7 +101,7 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 	}
 	cards := r.Header.Get("X-Community-Projection") == "cards-v2"
 	switch in.Action {
-	case "yeah", "unyeah":
+	case "yeah", "unyeah", "react", "unreact":
 		if !canReact {
 			w.WriteHeader(403)
 			return
@@ -121,6 +121,11 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(404)
 				return
 			}
+		}
+		if in.Action == "react" || in.Action == "unreact" {
+			err = s.setReaction(ctx, in.Account, p, in.Emoji, in.Action == "react")
+			posts = []store.Post{p}
+			break
 		}
 		add := in.Action == "yeah"
 		if p.Yeahed != add {
@@ -198,6 +203,11 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
+	summaries, reactionErr := s.reactionSummary(ctx, in.Account, posts)
+	if reactionErr != nil && (in.Action == "react" || in.Action == "unreact") {
+		fail(reactionErr)
+		return
+	}
 	bindings := map[string]map[string]string{}
 	items := make([]map[string]any, 0, len(posts))
 	for _, p := range posts {
@@ -207,10 +217,10 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		if cards {
 			bindings[p.ID] = s.nativeBinding(ctx, p, id.ID, in.Account)
 		}
-		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahed": p.Yeahed, "yeahs": p.Yeahs, "created": p.Created})
+		items = append(items, map[string]any{"id": p.ID, "reactions": summaries[p.ID].Counts, "myReactions": summaries[p.ID].Mine, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahed": p.Yeahed, "yeahs": p.Yeahs, "created": p.Created})
 	}
 	w.Header().Set("Content-Type", "application/json")
-	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "canReact": canReact, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}
+	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "canReact": canReact, "canReactEmoji": canReact && s.reactions != nil && reactionErr == nil, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}
 	if cards {
 		result["bindings"] = bindings
 	}
