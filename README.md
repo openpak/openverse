@@ -65,3 +65,7 @@ The same directory and 512-file limit cover GIF, PNG and JPEG attachments up to 
 OpenVerse hearts are shared between the app and website. The app picker and OpenVerse website share up to 20 additional distinct emoji per post or reply. The heart still uses the console Yeah count. Deploy OpenVerse first with OPENVERSE_DATABASE_URL and COMMUNITY_VERSE_KEY. Startup creates openverse_reactions. Configure COMMUNITY_VERSE_URL and the matching key on the website for account erasure before upgrading clients. Eligible readers can add or remove a heart independently of posting permission. Read-only feeds in the app only offer a discussion link when replies already exist.
 
 Official announcements can include a discussion link for other distribution channels. The web and native feeds omit that footer only when it links to the same post. Stored messages and links to other posts remain intact.
+
+### Native author deletion
+
+The cards-v2 projection exposes canDelete for a writable community and the resolved author of a nonofficial post or reply. The delete action requires the same internal key and account allowlist, verifies the post belongs to the requested community and the resolved viewer, and uses the existing store delete operation. Elevated roles do not grant deletion of other authors here. The service removes local media and clears emoji for the post or thread. Deploy before enabling the website action. No new configuration is needed.

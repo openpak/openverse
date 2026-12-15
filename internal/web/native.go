@@ -101,6 +101,40 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 	}
 	cards := r.Header.Get("X-Community-Projection") == "cards-v2"
 	switch in.Action {
+	case "delete":
+		if !cards || !canWrite {
+			w.WriteHeader(403)
+			return
+		}
+		if !nativePostID.MatchString(in.Post) {
+			w.WriteHeader(400)
+			return
+		}
+		post, e := s.store.Post(ctx, id.ID, in.Post)
+		if e != nil {
+			fail(e)
+			return
+		}
+		if post.ID != in.Post || post.Removed || post.Community.ID != com.ID || post.Official || post.Author.ID != id.ID {
+			w.WriteHeader(404)
+			return
+		}
+		// The store also supports moderator removals. Community exposes only
+		// the authenticated author's action, regardless of elevated access.
+		if e = s.store.DeletePost(ctx, id.ID, in.Post); e != nil {
+			fail(e)
+			return
+		}
+		removeClip(in.Post)
+		if s.reactions != nil {
+			if e = s.reactions.DeletePostReactions(ctx, in.Post); e != nil {
+				fail(e)
+				return
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"deleted": in.Post})
+		return
 	case "yeah", "unyeah", "react", "unreact":
 		if !canReact {
 			w.WriteHeader(403)
@@ -217,7 +251,7 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		if cards {
 			bindings[p.ID] = s.nativeBinding(ctx, p, id.ID, in.Account)
 		}
-		items = append(items, map[string]any{"id": p.ID, "reactions": summaries[p.ID].Counts, "myReactions": summaries[p.ID].Mine, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahed": p.Yeahed, "yeahs": p.Yeahs, "created": p.Created})
+		items = append(items, map[string]any{"id": p.ID, "canDelete": cards && canWrite && !p.Official && p.Author.ID == id.ID, "reactions": summaries[p.ID].Counts, "myReactions": summaries[p.ID].Mine, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahed": p.Yeahed, "yeahs": p.Yeahs, "created": p.Created})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "canReact": canReact, "canReactEmoji": canReact && s.reactions != nil && reactionErr == nil, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}

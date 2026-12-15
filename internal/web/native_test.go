@@ -2,7 +2,9 @@ package web
 
 import (
 	"encoding/json"
+	"github.com/openpak/openverse/internal/store"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -65,6 +67,35 @@ func TestNativeCommunity(t *testing.T) {
 	feed := call("fresh", "103", "", "test-only", 200)["posts"].([]any)
 	if len(feed) == 0 || feed[0].(map[string]any)["body"] != "Sample native post" {
 		t.Fatal("missing post")
+	}
+	if p["canDelete"] != true || thread[1].(map[string]any)["canDelete"] != true {
+		t.Fatal("missing author actions")
+	}
+	other, err := s.store.CreatePost(t.Context(), "1000000005", "103", store.NewPost{Body: "other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call("delete", "103", other.ID, "test-only", 404)
+	call("delete", "115", id, "test-only", 404)
+	call("delete", "103", "../bad", "test-only", 400)
+	call("delete", "103", id, "wrong", 404)
+	t.Setenv("OPENVERSE_CLIP_DIR", t.TempDir())
+	for _, f := range []string{imagePath(reply), clipPath(reply)} {
+		if err := os.WriteFile(f, []byte("fixture"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if call("delete", "103", reply, "test-only", 200)["deleted"] != reply || hasImage(reply) || hasVideo(reply) {
+		t.Fatal("reply or media left behind")
+	}
+	if len(call("thread", "103", id, "test-only", 200)["posts"].([]any)) != 1 {
+		t.Fatal("reply still visible")
+	}
+	call("delete", "103", reply, "test-only", 404)
+	call("delete", "103", id, "test-only", 200)
+	call("thread", "103", id, "test-only", 404)
+	if _, err := s.store.Post(t.Context(), "1000000005", other.ID); err != nil {
+		t.Fatal(err)
 	}
 	t.Setenv("COMMUNITY_ACCOUNT_IDS", "")
 	call("post", "103", "", "test-only", 403)
