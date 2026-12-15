@@ -69,3 +69,7 @@ Official announcements can include a discussion link for other distribution chan
 ### Native author deletion
 
 The cards-v2 projection exposes canDelete for a writable community and the resolved author of a nonofficial post or reply. The delete action requires the same internal key and account allowlist, verifies the post belongs to the requested community and the resolved viewer, and uses the existing store delete operation. Elevated roles do not grant deletion of other authors here. The service removes local media and clears emoji for the post or thread. Deploy before enabling the website action. No new configuration is needed.
+
+## Private OpenVerse reports
+
+Native cards advertise `canReport` for eligible non-authors. The report action checks the signed viewer, destination, parent of a reply, web reason code and optional 280-character note before calling ReportPost. Review cases in the existing OpenVerse report queue.

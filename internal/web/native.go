@@ -30,7 +30,7 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		Account, Name, Community, Action, Post, Body, Emoji string
 		PID                                                 *int64
 		Spoiler                                             bool
-		Page                                                int
+		Page, Reason                                        int
 	}
 	metadata, video := nativeInput(w, r)
 	dec := json.NewDecoder(metadata)
@@ -135,7 +135,7 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"deleted": in.Post})
 		return
-	case "yeah", "unyeah", "react", "unreact":
+	case "yeah", "unyeah", "react", "unreact", "report":
 		if !canReact {
 			w.WriteHeader(403)
 			return
@@ -155,6 +155,30 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(404)
 				return
 			}
+		}
+		if in.Action == "report" {
+			if !cards || p.ID != in.Post || p.Author.ID == id.ID || p.Author.ID == "" {
+				w.WriteHeader(404)
+				return
+			}
+			switch in.Reason {
+			case 9, 11, 12, 13, 15, 20, 23: // OpenVerse post form reasons
+			default:
+				w.WriteHeader(400)
+				return
+			}
+			note := strings.TrimSpace(in.Body)
+			if utf8.RuneCountInString(note) > 280 || strings.ContainsRune(note, 0) {
+				w.WriteHeader(400)
+				return
+			}
+			if err = s.store.ReportPost(ctx, id.ID, p.ID, in.Reason, note); err != nil {
+				fail(err)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]string{"reported": p.ID})
+			return
 		}
 		if in.Action == "react" || in.Action == "unreact" {
 			err = s.setReaction(ctx, in.Account, p, in.Emoji, in.Action == "react")
@@ -251,7 +275,7 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		if cards {
 			bindings[p.ID] = s.nativeBinding(ctx, p, id.ID, in.Account)
 		}
-		items = append(items, map[string]any{"id": p.ID, "canDelete": cards && canWrite && !p.Official && p.Author.ID == id.ID, "reactions": summaries[p.ID].Counts, "myReactions": summaries[p.ID].Mine, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahed": p.Yeahed, "yeahs": p.Yeahs, "created": p.Created})
+		items = append(items, map[string]any{"id": p.ID, "canReport": cards && canReact && p.Author.ID != "" && p.Author.ID != id.ID, "canDelete": cards && canWrite && !p.Official && p.Author.ID == id.ID, "reactions": summaries[p.ID].Counts, "myReactions": summaries[p.ID].Mine, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahed": p.Yeahed, "yeahs": p.Yeahs, "created": p.Created})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "canReact": canReact, "canReactEmoji": canReact && s.reactions != nil && reactionErr == nil, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}
