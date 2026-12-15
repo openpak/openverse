@@ -48,3 +48,5 @@ One thing: `services/web-bridge` (`PN_MIIVERSE_API_WEB_KEY`). With no key it ans
 ### Video
 
 The new post and reply forms accept multipart data with a video file and body caption. GET /posts/{id}/video supports byte ranges and checks the public post and parent on every request. Native cards contain a video boolean. The internal signed bridge also accepts video/mp4 with the normal post or reply JSON in X-OpenVerse-Post (padded URL-safe Base64).
+
+The same upload flow accepts image/gif, image/jpeg and image/png up to 8 MiB. Native cards expose an attachment boolean for these images. GET /posts/{id}/media checks visibility before serving a re-encoded image.

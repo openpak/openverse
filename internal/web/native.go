@@ -179,7 +179,7 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		if cards {
 			bindings[p.ID] = s.nativeBinding(ctx, p, id.ID, in.Account)
 		}
-		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahs": p.Yeahs, "created": p.Created})
+		items = append(items, map[string]any{"id": p.ID, "author": p.Author.Name, "avatar": p.Author.Avatar, "official": p.Official, "body": p.Body, "spoiler": p.Spoiler, "attachment": hasImage(p.ID), "video": hasVideo(p.ID), "image": p.Image, "drawing": p.Painting, "replies": p.Replies, "yeahs": p.Yeahs, "created": p.Created})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	result := map[string]any{"community": com.ID, "name": com.Name, "icon": com.Icon, "description": com.Description, "followers": com.Followers, "writable": canWrite, "rules": id.RulesAccepted, "posts": items, "more": in.Action != "thread" && len(posts) >= pageSize}

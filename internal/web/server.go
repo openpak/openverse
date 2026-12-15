@@ -106,7 +106,7 @@ func New(cfg Config, st store.Store) (*Site, error) {
 	for _, lang := range s.cat.Languages() {
 		tr := s.cat.For(lang)
 		funcs := template.FuncMap{
-			"hasVideo": hasVideo, "clipDir": clipDir, "clipHint": func() string { return clipHint },
+			"hasImage": hasImage, "previewLink": previewLink, "hasVideo": hasVideo, "clipDir": clipDir, "clipHint": func() string { return clipHint + " " + imageHint },
 			"t":            tr.Str,
 			"tf":           tr.F,
 			"tn":           tr.N,
@@ -168,6 +168,7 @@ func New(cfg Config, st store.Store) (*Site, error) {
 	h("GET /new", s.compose)
 	h("POST /new", s.createPost)
 	h("GET /posts/{id}", s.post)
+	h("GET /posts/{id}/media", s.video)
 	h("GET /posts/{id}/video", s.video)
 	h("GET /posts/{id}/oembed.json", s.oembed)
 	h("POST /posts/{id}/reply", s.reply)

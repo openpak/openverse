@@ -39,7 +39,8 @@ func hasVideo(id string) bool {
 func (s *Site) video(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	id := r.PathValue("id")
-	if !hasVideo(id) {
+	isImage := strings.HasSuffix(r.URL.Path, "/media")
+	if (isImage && !hasImage(id)) || (!isImage && !hasVideo(id)) {
 		http.NotFound(w, r)
 		return
 	}
@@ -54,6 +55,19 @@ func (s *Site) video(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
+	}
+	if isImage {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// An .img extension maps to a disk image on some hosts. Sniff the
+		// re-encoded bytes instead, including on range requests.
+		file, err := os.Open(imagePath(id))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer file.Close()
+		http.ServeContent(w, r, "", time.Time{}, file)
+		return
 	}
 	w.Header().Set("Content-Type", "video/mp4")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -99,7 +113,10 @@ func normalizeClip(ctx context.Context, in, out string) bool {
 	return video && exec.CommandContext(ctx, "ffmpeg", append(args, "-nostdin", "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1", "-c", "copy", "-t", "60", "-fs", "16777216", "-movflags", "+faststart", "-f", "mp4", out)...).Run() == nil
 }
 
-type pendingClip struct{ dir string }
+type pendingClip struct {
+	dir   string
+	image bool
+}
 
 func (c pendingClip) close() {
 	if c.dir != "" {
@@ -111,7 +128,11 @@ func (c pendingClip) attach(id string) error {
 	if c.dir == "" {
 		return nil
 	}
-	return os.Rename(filepath.Join(c.dir, "ready"), clipPath(id))
+	path := clipPath(id)
+	if c.image {
+		path = imagePath(id)
+	}
+	return os.Rename(filepath.Join(c.dir, "ready"), path)
 }
 func stageClip(w http.ResponseWriter, r *http.Request, src io.Reader) (pendingClip, bool) {
 	var empty pendingClip
@@ -119,22 +140,22 @@ func stageClip(w http.ResponseWriter, r *http.Request, src io.Reader) (pendingCl
 		return empty, true
 	}
 	if clipDir() == "" {
-		http.Error(w, "Video unavailable", 503)
+		http.Error(w, "Attachment unavailable", 503)
 		return empty, false
 	}
 	select {
 	case clipSlot <- struct{}{}:
 	default:
-		http.Error(w, "Video busy", 429)
+		http.Error(w, "Attachment busy", 429)
 		return empty, false
 	}
 	dir, e := os.MkdirTemp(clipDir(), ".upload-")
 	if e != nil {
 		<-clipSlot
-		http.Error(w, "Video unavailable", 503)
+		http.Error(w, "Attachment unavailable", 503)
 		return empty, false
 	}
-	c := pendingClip{dir}
+	c := pendingClip{dir: dir}
 	ok := false
 	defer func() {
 		if !ok {
@@ -143,13 +164,13 @@ func stageClip(w http.ResponseWriter, r *http.Request, src io.Reader) (pendingCl
 	}()
 	files, e := os.ReadDir(clipDir())
 	if e != nil || len(files) > 512 {
-		http.Error(w, "Video storage full", 507)
+		http.Error(w, "Attachment storage full", 507)
 		return empty, false
 	}
 	in := filepath.Join(dir, "input")
 	f, e := os.Create(in)
 	if e != nil {
-		http.Error(w, "Video unavailable", 503)
+		http.Error(w, "Attachment unavailable", 503)
 		return empty, false
 	}
 	n, e := io.Copy(f, io.LimitReader(src, clipLimit+1))
@@ -160,7 +181,13 @@ func stageClip(w http.ResponseWriter, r *http.Request, src io.Reader) (pendingCl
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	if !normalizeClip(ctx, in, filepath.Join(dir, "ready")) {
+	if imageUpload(in) {
+		if !cleanImage(in, filepath.Join(dir, "ready")) {
+			http.Error(w, imageHint, 422)
+			return empty, false
+		}
+		c.image = true
+	} else if !normalizeClip(ctx, in, filepath.Join(dir, "ready")) {
 		http.Error(w, clipHint, 422)
 		return empty, false
 	}
@@ -206,12 +233,16 @@ func formClip(w http.ResponseWriter, r *http.Request) (pendingClip, bool) {
 	return stageClip(w, r, f)
 }
 func nativeInput(w http.ResponseWriter, r *http.Request) (io.Reader, io.Reader) {
-	if r.Header.Get("Content-Type") == "video/mp4" {
+	switch r.Header.Get("Content-Type") {
+	case "video/mp4", "image/gif", "image/png", "image/jpeg":
 		return base64.NewDecoder(base64.URLEncoding, io.LimitReader(strings.NewReader(r.Header.Get("X-OpenVerse-Post")), 11000)), r.Body
 	}
 	return http.MaxBytesReader(w, r.Body, 8192), nil
 }
 func removeClip(id string) {
+	if path := imagePath(id); path != "" {
+		_ = os.Remove(path)
+	}
 	if path := clipPath(id); path != "" {
 		_ = os.Remove(path)
 	}

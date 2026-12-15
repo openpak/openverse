@@ -29,6 +29,8 @@
     {{if .Spoiler}}<details class="spoiler"><summary class="btn small">{{t "post.spoiler"}}</summary>{{end}}
     {{if .Body}}<p class="post-body">{{linkify .Body}}</p>{{end}}
     {{if .Painting}}<a class="post-art" href="/posts/{{.ID}}"><img class="painting" src="{{.Painting}}" alt="{{tf "post.drawing_by" .Author.Name}}" width="320" height="120" loading="lazy"></a>{{end}}
+    {{with previewLink .Body}}<a class="link-card" href="{{.URL}}" target="_blank" rel="noopener noreferrer nofollow"><strong>{{.Host}} ↗</strong><span>{{.Title}}</span></a>{{end}}
+    {{if hasImage .ID}}<a class="post-art" href="/posts/{{.ID}}/media"><img loading="lazy" src="/posts/{{.ID}}/media" alt="Attached image"></a>{{end}}
     {{if hasVideo .ID}}<video class="post-clip" controls playsinline preload="none" src="/posts/{{.ID}}/video"></video>{{end}}
     {{if .Image}}<a class="post-art" href="/posts/{{.ID}}"><img src="{{.Image}}" alt="{{tf "post.screenshot_by" .Author.Name}}" loading="lazy"></a>{{end}}
     {{if .Topic}}<p class="post-topic"><a href="/topics?topic_tag={{.Topic}}">{{.Topic}}</a></p>{{end}}

@@ -396,3 +396,4 @@ li.ps-holder { margin: 0; padding: 0; }
   .relay-intro h1 { font-size: clamp(1.75rem, 8vw, 2.5rem); }
 }
 .post-clip { display:block; width:100%; max-height:65vh; margin-block:12px; background:#10151d; border-radius:12px } .clip-picker {display:grid; gap:6px; margin-block:12px} .clip-picker input {max-width:100%}
+.link-card { display:grid; gap:4px; padding:12px 16px; border-inline-start:4px solid currentColor; border-radius:8px; background:rgba(60,160,150,.12); margin:10px 0; overflow-wrap:anywhere; text-decoration:none } .link-card:hover {background:rgba(60,160,150,.2)}
