@@ -8,6 +8,7 @@
       <p class="muted">{{tn "n.followers" .Data.Followers}}{{if ge .Data.Posts 0}} · {{tn "n.posts" .Data.Posts}}{{end}}</p>
     </div>
     <div class="com-actions">
+      {{if .Data.Pilot}}<a class="btn" href="https://openpak.org/account/community?verse={{.Data.ID}}">{{t "community.compatibility"}}</a>{{end}}
       {{if .Data.Signed}}
       {{if not .ReadOnly}}
       <form method="post" action="/communities/{{.Data.ID}}/follow">

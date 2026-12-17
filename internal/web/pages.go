@@ -6,11 +6,14 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/openpak/openverse/internal/pgkv"
 	"github.com/openpak/openverse/internal/store"
 )
 
@@ -18,6 +21,8 @@ const bodyMax = 280
 
 // PostView is a post as a card needs it.
 type PostView struct {
+	Reactions pgkv.Summary
+	CanReact  bool
 	store.Post
 	Signed   bool // the visitor is signed in (Yeah and reply are offered)
 	ReadOnly bool // a supervised account that may read but not act
@@ -26,10 +31,16 @@ type PostView struct {
 	Back     string
 }
 
-func postViews(posts []store.Post, me *Me, ro, detail bool, back string) []PostView {
+func (s *Site) postViews(r *http.Request, posts []store.Post, me *Me, ro, detail bool, back string) []PostView {
+	account := ""
+	if me != nil {
+		account = me.Account
+	}
+	summaries, err := s.reactionSummary(r.Context(), account, posts)
+	enabled := s.reactions != nil && err == nil && me != nil && me.Rules && !ro
 	out := make([]PostView, 0, len(posts))
 	for _, p := range posts {
-		out = append(out, PostView{Post: p, Signed: me != nil, ReadOnly: ro, Mine: me != nil && me.ID == p.Author.ID, Detail: detail, Back: back})
+		out = append(out, PostView{Post: p, Reactions: summaries[p.ID], CanReact: enabled && !p.Removed, Signed: me != nil, ReadOnly: ro, Mine: me != nil && me.ID == p.Author.ID, Detail: detail, Back: back})
 	}
 	return out
 }
@@ -233,6 +244,7 @@ func (s *Site) communities(w http.ResponseWriter, r *http.Request) {
 }
 
 type communityData struct {
+	Pilot bool
 	store.Community
 	Items                 []PostView
 	Popular               bool
@@ -304,7 +316,16 @@ func (s *Site) community(w http.ResponseWriter, r *http.Request) {
 			com.HasRelated = true
 		}
 	}
-	d := communityData{Community: com, Items: postViews(posts, me, ro, false, r.URL.RequestURI()), Popular: popular, Signed: me != nil,
+	pilot := false
+	if me != nil && me.Account != "" && !ro {
+		for _, id := range strings.Split(os.Getenv("COMMUNITY_ACCOUNT_IDS"), ",") {
+			if strings.TrimSpace(id) == me.Account {
+				pilot = true
+				break
+			}
+		}
+	}
+	d := communityData{Pilot: pilot, Community: com, Items: s.postViews(r, posts, me, ro, false, r.URL.RequestURI()), Popular: popular, Signed: me != nil,
 		CanPost: com.Open && !ro, ReadOnly: ro, Pager: pager(page, len(posts) == pageSize, base), Game: game, PostTo: id, RecentURL: recent, PopularURL: pop}
 	if game != "" {
 		d.PostTo = game
@@ -349,7 +370,7 @@ func (s *Site) feed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := "/feed?scope=" + scope
-	s.renderKey(w, r, http.StatusOK, "feed", "nav.feed", feedData{Scope: scope, Posts: postViews(posts, &me, s.readOnly(r, &me), false, r.URL.RequestURI()), Pager: pager(page, len(posts) == pageSize, base)})
+	s.renderKey(w, r, http.StatusOK, "feed", "nav.feed", feedData{Scope: scope, Posts: s.postViews(r, posts, &me, s.readOnly(r, &me), false, r.URL.RequestURI()), Pager: pager(page, len(posts) == pageSize, base)})
 }
 
 // ActivityRow is an activity post with whether the viewer may remove it.
@@ -463,6 +484,25 @@ type composeData struct {
 	Picked    string // the game chosen on a family's composer
 }
 
+// Only fixed public destinations can prefill a composer. No arbitrary
+// supplied URL, player data, chat message or invitation is accepted.
+func publicEventLink(game, ref string) string {
+	kind, id, ok := strings.Cut(ref, "-")
+	n, err := strconv.ParseUint(id, 10, 32)
+	if !ok || err != nil || n == 0 || strconv.FormatUint(n, 10) != id {
+		return ""
+	}
+	switch {
+	case kind == "mk8" && game == "Mario Kart 8":
+		return "https://kart.openpak.org/tournaments/" + id
+	case kind == "mk8d" && game == "Mario Kart 8 Deluxe":
+		return "https://kart.openpak.org/mk8d/tournaments/" + id
+	case kind == "s3" && game == "Splatoon 3":
+		return time.Unix(int64(n), 0).UTC().Format("2006-01-02 15:04 UTC") + " · https://splat.openpak.org/"
+	}
+	return ""
+}
+
 func (s *Site) compose(w http.ResponseWriter, r *http.Request) {
 	me, ok := s.need(w, r)
 	if !ok {
@@ -476,6 +516,9 @@ func (s *Site) compose(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.Community = &com
+		if !d.ReadOnly && !com.Family {
+			d.Body = publicEventLink(com.Name, r.URL.Query().Get("event"))
+		}
 	} else {
 		bd, err := s.browse(r, "/new", "/new?community=%s", false)
 		if err != nil {
@@ -512,8 +555,12 @@ func (s *Site) createPost(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
-	if err := r.ParseForm(); err != nil {
+	release, allowed := reserveComposer(w, r)
+	if !allowed {
+		return
+	}
+	defer release()
+	if err := parseComposer(w, r); err != nil {
 		http.Error(w, s.tr(r).Str("err.big"), http.StatusRequestEntityTooLarge)
 		return
 	}
@@ -534,8 +581,17 @@ func (s *Site) createPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg == "" {
+		clip, valid := formClip(w, r)
+		if !valid {
+			return
+		}
+		defer clip.close()
 		var p store.Post
 		if p, err = s.store.CreatePost(r.Context(), me.ID, id, n); err == nil {
+			if err := clip.attach(p.ID); err != nil {
+				http.Error(w, "Post published without video", 500)
+				return
+			}
 			http.Redirect(w, r, "/posts/"+url.PathEscape(p.ID), http.StatusSeeOther)
 			return
 		}
@@ -604,7 +660,7 @@ func (s *Site) showPost(w http.ResponseWriter, r *http.Request, status int, msg,
 	}
 	back := "/posts/" + url.PathEscape(id)
 	ro := s.readOnly(r, me)
-	d := postData{Post: postViews([]store.Post{p}, me, ro, true, back)[0], Replies: postViews(replies, me, ro, true, back), Newest: newest,
+	d := postData{Post: s.postViews(r, []store.Post{p}, me, ro, true, back)[0], Replies: s.postViews(r, replies, me, ro, true, back), Newest: newest,
 		CanReply: me != nil && !ro && !p.Removed, Error: msg, ReplyDraft: draft, Max: bodyMax, Reported: r.URL.Query().Get("reported") == "1"}
 	v := s.base(r, s.tr(r).F("post.title", p.Author.Name), d)
 	if p.Body != "" {
@@ -620,16 +676,29 @@ func (s *Site) reply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
-	if err := r.ParseForm(); err != nil {
+	release, allowed := reserveComposer(w, r)
+	if !allowed {
+		return
+	}
+	defer release()
+	if err := parseComposer(w, r); err != nil {
 		http.Error(w, s.tr(r).Str("err.big"), http.StatusRequestEntityTooLarge)
 		return
 	}
 	id := r.PathValue("id")
 	n, msg := s.readPost(r)
 	if msg == "" {
+		clip, valid := formClip(w, r)
+		if !valid {
+			return
+		}
+		defer clip.close()
 		p, err := s.store.Reply(r.Context(), me.ID, id, n)
 		if err == nil {
+			if err := clip.attach(p.ID); err != nil {
+				http.Error(w, "Post published without video", 500)
+				return
+			}
 			http.Redirect(w, r, "/posts/"+url.PathEscape(id)+"#post-"+url.PathEscape(p.ID), http.StatusSeeOther)
 			return
 		}
@@ -701,6 +770,13 @@ func (s *Site) deletePost(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.DeletePost(r.Context(), me.ID, id); err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	removeClip(id)
+	if s.reactions != nil {
+		if err := s.reactions.DeletePostReactions(r.Context(), id); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	if p.ParentID != "" {
 		http.Redirect(w, r, "/posts/"+url.PathEscape(p.ParentID), http.StatusSeeOther)
@@ -815,7 +891,7 @@ func (s *Site) profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if posts != nil || tab == "posts" || tab == "yeahs" {
-		d.Items = postViews(posts, me, ro, false, r.URL.RequestURI())
+		d.Items = s.postViews(r, posts, me, ro, false, r.URL.RequestURI())
 		d.Pager = pager(page, len(posts) == pageSize, base)
 	}
 	v := s.base(r, pr.Name, d)
@@ -977,7 +1053,7 @@ func (s *Site) topic(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	d := map[string]any{"Tag": tag, "Items": postViews(posts, me, s.readOnly(r, me), false, r.URL.RequestURI()),
+	d := map[string]any{"Tag": tag, "Items": s.postViews(r, posts, me, s.readOnly(r, me), false, r.URL.RequestURI()),
 		"Pager": pager(page, len(posts) == pageSize, "/topics?topic_tag="+url.QueryEscape(tag))}
 	s.render(w, r, http.StatusOK, "topic", tag, d)
 }

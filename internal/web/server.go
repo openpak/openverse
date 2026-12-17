@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -37,18 +38,19 @@ const pageSize = 20
 
 // Site is the http.Handler of verse.openpak.org.
 type Site struct {
-	cfg    Config
-	store  store.Store
-	sso    *http.Client
-	cdn    *http.Client
-	cat    *i18n.Catalog
-	pages  map[string]map[string]*template.Template // language -> page
-	mux    *http.ServeMux
-	asset  string
-	codes  linkcodes.KV
-	legacy http.Handler // the Juxtaposition UI, for /admin; nil when not configured
-	tries  tryLimiter
-	names  *names.Book
+	cfg       Config
+	store     store.Store
+	sso       *http.Client
+	cdn       *http.Client
+	cat       *i18n.Catalog
+	pages     map[string]map[string]*template.Template // language -> page
+	mux       *http.ServeMux
+	asset     string
+	reactions *pgkv.Store
+	codes     linkcodes.KV
+	legacy    http.Handler // the Juxtaposition UI, for /admin; nil when not configured
+	tries     tryLimiter
+	names     *names.Book
 
 	accMu sync.Mutex
 	acc   map[string]accessEntry
@@ -72,6 +74,9 @@ func New(cfg Config, st store.Store) (*Site, error) {
 			return nil, err
 		}
 		s.codes = kv
+		if os.Getenv("COMMUNITY_VERSE_KEY") != "" {
+			s.reactions = kv
+		}
 		s.names = names.New(kv)
 	} else if cfg.Demo {
 		s.names = names.New(names.NewMemory())
@@ -106,6 +111,7 @@ func New(cfg Config, st store.Store) (*Site, error) {
 	for _, lang := range s.cat.Languages() {
 		tr := s.cat.For(lang)
 		funcs := template.FuncMap{
+			"hasImage": hasImage, "previewLink": previewLink, "hasVideo": hasVideo, "clipDir": clipDir, "clipHint": func() string { return clipHint + " " + imageHint },
 			"t":            tr.Str,
 			"tf":           tr.F,
 			"tn":           tr.N,
@@ -153,6 +159,7 @@ func New(cfg Config, st store.Store) (*Site, error) {
 	h := s.mux.HandleFunc
 	h("GET /{$}", s.home)
 	h("GET /", func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, store.ErrNotFound) })
+	h("POST /internal/community/verse", s.nativeCommunity)
 	h("GET /communities", s.communities)
 	h("GET /communities/{id}", s.community)
 	h("GET /communities/{id}/related", s.related)
@@ -166,9 +173,13 @@ func New(cfg Config, st store.Store) (*Site, error) {
 	h("GET /new", s.compose)
 	h("POST /new", s.createPost)
 	h("GET /posts/{id}", s.post)
+	h("GET /posts/{id}/media", s.video)
+	h("GET /posts/{id}/video", s.video)
 	h("GET /posts/{id}/oembed.json", s.oembed)
 	h("POST /posts/{id}/reply", s.reply)
 	h("POST /posts/{id}/yeah", s.yeah)
+	h("POST /posts/{id}/reaction", s.reaction)
+	h("DELETE /internal/accounts/{id}/data", s.eraseReactions)
 	h("POST /posts/{id}/delete", s.deletePost)
 	h("POST /posts/{id}/spoiler", s.spoiler)
 	h("POST /posts/{id}/report", s.report)
