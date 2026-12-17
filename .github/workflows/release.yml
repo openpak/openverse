@@ -1,10 +1,12 @@
 name: release
 
-# Tag a release (v1.2.3) and this publishes ghcr.io/openpak/<repo>:1.2.3 and :latest for
-# amd64 and arm64. Deployed hosts run podman-auto-update against :latest, so pushing a tag
-# is the deploy. Go image, cross-compiled; the tests run first.
+# Pushes to main publish ghcr.io/openpak/<repo>:latest (and :sha-<short>); tagging a release
+# (v1.2.3) publishes :1.2.3, :1.2 and :latest for amd64 and arm64. Deployed hosts run
+# podman-auto-update against :latest, so pushing to main or tagging a release is the deploy.
+# Go image, cross-compiled; the tests run first.
 on:
   push:
+    branches: [main]
     tags: ['v*.*.*']
   workflow_dispatch:
 
@@ -36,6 +38,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-,format=short
             type=raw,value=latest
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:

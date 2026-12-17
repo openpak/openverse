@@ -1,6 +1,6 @@
 # Deploying OpenVerse
 
-Quadlet `openpak-openverse` (box: `~/.config/containers/systemd/openpak-openverse.container`), image `ghcr.io/openpak/openverse:latest` with `AutoUpdate=registry`, pinned IP (`pin-ips.sh --apply`), env file `~/openpak/deploy/openverse.env` (mode 600: bridge key, SSO client secret, session key). A `v*.*.*` tag builds and pushes the arm64 and amd64 image.
+Quadlet `openpak-openverse` (box: `~/.config/containers/systemd/openpak-openverse.container`), image `ghcr.io/openpak/openverse:latest` with `AutoUpdate=registry`, pinned IP (`pin-ips.sh --apply`), env file `~/openpak/deploy/openverse.env` (mode 600: bridge key, SSO client secret, session key). Pushes to `main` and `v*.*.*` tags build and push the arm64 and amd64 `:latest` image.
 
 ## How verse.openpak.org reaches it
 
