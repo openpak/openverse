@@ -59,6 +59,12 @@ func TestWebOnlyPeopleHaveNoMiiImage(t *testing.T) {
 	if avatarFor(OfficialPID, "") != "/cdn/mii/2000000000/normal_face.png?v=relay" {
 		t.Error("the official account has an avatar")
 	}
+	if avatarFor(PakkaOfficialPID, "") != "/cdn/mii/1564575675/normal_face.png?v=relay" {
+		t.Error("PakkaOfficial PID has an official avatar")
+	}
+	if !isOfficialPID(OfficialPID) || !isOfficialPID(PakkaOfficialPID) || isOfficialPID(1000000001) {
+		t.Error("isOfficialPID mismatch")
+	}
 }
 
 func TestNullAndErrors(t *testing.T) {

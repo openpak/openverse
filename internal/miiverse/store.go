@@ -207,7 +207,7 @@ func (c *Client) RecentPosts(ctx context.Context, viewer string, limit int) ([]s
 			CommunityID: w.Community.ID,
 			AuthorID:    pidStr(w.Author.PID),
 			ParentID:    parentID,
-			Official:    w.Author.PID == OfficialPID,
+			Official:    isOfficialPID(w.Author.PID),
 			Created:     w.CreatedAt,
 		})
 	}

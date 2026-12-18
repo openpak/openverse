@@ -77,8 +77,16 @@ type wireList[T any] struct {
 	Total int `json:"total"`
 }
 
-// OfficialPID is the verified OpenVerse/Pakka account (miiverse-api web-identity OFFICIAL_PID).
-const OfficialPID = 2000000000
+// OfficialPID is the verified legacy OpenVerse/Pakka account (miiverse-api web-identity OFFICIAL_PID).
+// PakkaOfficialPID is the canonical Wii U / 3DS PID attached to PakkaOfficial.
+const (
+	OfficialPID      = 2000000000
+	PakkaOfficialPID = 1564575675
+)
+
+func isOfficialPID(pid int64) bool {
+	return pid == OfficialPID || pid == PakkaOfficialPID
+}
 
 // mediaKey turns the API's picture addresses into a path on this site. The API answers with full
 // URLs on its own (console-only) host; browsers read the same files through our /cdn/ proxy.
@@ -112,7 +120,7 @@ const webOnlyPID = 1800000000
 func avatarFor(pid int64, given string) string {
 	// Official expressions share the same art. Version the URL because
 	// the Mii CDN caches the old pixels for a day after a replacement.
-	if pid == OfficialPID {
+	if isOfficialPID(pid) {
 		return "/cdn/mii/" + pidStr(pid) + "/normal_face.png?v=relay"
 	}
 	if pid >= webOnlyPID {
@@ -157,7 +165,7 @@ func consolesOf(desc, platform string) []string {
 func (w wirePost) toStore(viewer string) store.Post {
 	p := store.Post{ID: w.ID, Created: w.CreatedAt, Yeahs: w.Stats.Yeahs, Replies: w.Stats.Replies, Spoiler: w.IsSpoiler,
 		Author:   store.Person{ID: pidStr(w.Author.PID), Name: w.Author.Name, Verified: w.Author.Verified, Avatar: avatarFor(w.Author.PID, w.Mii.ImageURL)},
-		Official: w.Author.PID == OfficialPID}
+		Official: isOfficialPID(w.Author.PID)}
 	if w.Body != nil {
 		p.Body = *w.Body
 		// Official announcements include a discussion footer for distribution
