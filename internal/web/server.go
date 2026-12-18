@@ -52,8 +52,10 @@ type Site struct {
 	tries     tryLimiter
 	names     *names.Book
 
-	accMu sync.Mutex
-	acc   map[string]accessEntry
+	accMu       sync.Mutex
+	acc         map[string]accessEntry
+	viewerPIDMu sync.Mutex
+	viewerPIDs  map[string]string
 }
 
 type accessEntry struct {
@@ -67,7 +69,7 @@ func (s *Site) SetCodes(kv linkcodes.KV) { s.codes = kv }
 // New builds the site. It does not touch the network.
 func New(cfg Config, st store.Store) (*Site, error) {
 	s := &Site{cfg: cfg, store: st, sso: &http.Client{Timeout: 10 * time.Second}, cdn: &http.Client{Timeout: 10 * time.Second},
-		cat: i18n.Load(), asset: strconv.FormatInt(time.Now().Unix(), 36), acc: map[string]accessEntry{}}
+		cat: i18n.Load(), asset: strconv.FormatInt(time.Now().Unix(), 36), acc: map[string]accessEntry{}, viewerPIDs: map[string]string{}}
 	if cfg.DatabaseURL != "" {
 		kv, err := pgkv.Open(context.Background(), cfg.DatabaseURL)
 		if err != nil {
@@ -160,6 +162,7 @@ func New(cfg Config, st store.Store) (*Site, error) {
 	h("GET /{$}", s.home)
 	h("GET /", func(w http.ResponseWriter, r *http.Request) { s.fail(w, r, store.ErrNotFound) })
 	h("POST /internal/community/verse", s.nativeCommunity)
+	h("GET /internal/community/recent-posts", s.nativeRecentPosts)
 	h("GET /communities", s.communities)
 	h("GET /communities/{id}", s.community)
 	h("GET /communities/{id}/related", s.related)

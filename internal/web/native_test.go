@@ -1,12 +1,14 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/openpak/openverse/internal/store"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNativeCommunity(t *testing.T) {
@@ -99,4 +101,102 @@ func TestNativeCommunity(t *testing.T) {
 	}
 	t.Setenv("COMMUNITY_ACCOUNT_IDS", "")
 	call("post", "103", "", "test-only", 403)
+}
+
+type recentPostsStub struct {
+	store.Store
+	resolveCalls int
+	items        []store.RecentPost
+}
+
+func (r *recentPostsStub) Resolve(ctx context.Context, account, name string, wiiuPID *int64) (store.Identity, error) {
+	r.resolveCalls++
+	return r.Store.Resolve(ctx, account, name, wiiuPID)
+}
+
+func (r *recentPostsStub) RecentPosts(_ context.Context, _ string, _ int) ([]store.RecentPost, error) {
+	return r.items, nil
+}
+
+func TestNativeRecentPosts(t *testing.T) {
+	s := newSite(t)
+	t.Setenv("COMMUNITY_VERSE_KEY", "test-only")
+	t.Setenv("COMMUNITY_ACCOUNT_IDS", "")
+
+	base := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	stub := &recentPostsStub{
+		Store: s.store.(*namedStore).Store,
+		items: []store.RecentPost{
+			{ID: "p-pakka", CommunityID: "103", AuthorID: "2000000000", Official: true, Created: base.Add(2 * time.Minute)},
+			{ID: "p-console", CommunityID: "103", AuthorID: "12345", Created: base},
+			{ID: "p-web", CommunityID: "115", AuthorID: "1800000042", ParentID: "p-console", Created: base.Add(time.Minute)},
+			{ID: "p-tie-a", CommunityID: "115", AuthorID: "12345", Created: base},
+		},
+	}
+	s.store.(*namedStore).Store = stub
+	s.names.Put(t.Context(), avatarKey("1800000042"), "acct-web")
+
+	req := httptest.NewRequest("GET", "/internal/community/recent-posts", nil)
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	if w.Code != 404 {
+		t.Fatalf("missing key status %d, want 404", w.Code)
+	}
+
+	req = httptest.NewRequest("GET", "/internal/community/recent-posts", nil)
+	req.Header.Set("X-Community-Key", "test-only")
+	w = httptest.NewRecorder()
+	s.ServeHTTP(w, req)
+	if w.Code != 403 {
+		t.Fatalf("missing viewer status %d, want 403", w.Code)
+	}
+
+	t.Setenv("COMMUNITY_ACCOUNT_IDS", "demo-account")
+	fetch := func() []map[string]any {
+		t.Helper()
+		r := httptest.NewRequest("GET", "/internal/community/recent-posts?limit=10", nil)
+		r.Header.Set("X-Community-Key", "test-only")
+		rw := httptest.NewRecorder()
+		s.ServeHTTP(rw, r)
+		if rw.Code != 200 {
+			t.Fatalf("status %d, want 200: %s", rw.Code, rw.Body.String())
+		}
+		var out struct {
+			Items []map[string]any `json:"items"`
+		}
+		if err := json.Unmarshal(rw.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Items
+	}
+
+	items := fetch()
+	_ = fetch()
+	if stub.resolveCalls != 1 {
+		t.Fatalf("resolveCalls = %d, want 1 (cached)", stub.resolveCalls)
+	}
+	if len(items) != 4 {
+		t.Fatalf("len(items) = %d, want 4", len(items))
+	}
+	gotOrder := []string{
+		items[0]["id"].(string),
+		items[1]["id"].(string),
+		items[2]["id"].(string),
+		items[3]["id"].(string),
+	}
+	wantOrder := []string{"p-console", "p-tie-a", "p-web", "p-pakka"}
+	for i := range wantOrder {
+		if gotOrder[i] != wantOrder[i] {
+			t.Fatalf("order = %v, want %v", gotOrder, wantOrder)
+		}
+	}
+	if b := items[0]["binding"].(map[string]any); b["console"] != "12345" {
+		t.Fatalf("console binding = %v", b)
+	}
+	if b := items[2]["binding"].(map[string]any); b["account"] != "acct-web" {
+		t.Fatalf("web binding = %v", b)
+	}
+	if b := items[3]["binding"].(map[string]any); b["service"] != "pakka" {
+		t.Fatalf("pakka binding = %v", b)
+	}
 }

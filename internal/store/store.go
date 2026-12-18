@@ -103,6 +103,16 @@ type Post struct {
 	Origin    string
 }
 
+// RecentPost is a compact post or reply record used for cross-service unread sync.
+type RecentPost struct {
+	ID          string
+	CommunityID string
+	AuthorID    string
+	ParentID    string
+	Official    bool
+	Created     time.Time
+}
+
 // Profile is a person's page.
 type Profile struct {
 	Person

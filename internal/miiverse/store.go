@@ -180,6 +180,40 @@ func (c *Client) CommunityPosts(ctx context.Context, viewer, id string, popular 
 	return posts(out.Items, viewer), nil
 }
 
+// RecentPosts lists newest non-removed posts and replies across all communities.
+func (c *Client) RecentPosts(ctx context.Context, viewer string, limit int) ([]store.RecentPost, error) {
+	if limit <= 0 {
+		limit = 200
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	var out wireList[wirePost]
+	path := "/posts" + q(store.Page{Limit: limit}, url.Values{"include_replies": {"true"}, "sort": {"newest"}})
+	if err := c.do(ctx, http.MethodGet, path, viewer, nil, &out); err != nil {
+		return nil, err
+	}
+	res := make([]store.RecentPost, 0, len(out.Items))
+	for _, w := range out.Items {
+		if (w.Moderation != nil && w.Moderation.Removed != nil) || w.Community == nil || w.Community.ID == "" || w.ID == "" {
+			continue
+		}
+		parentID := ""
+		if w.ParentID != nil {
+			parentID = *w.ParentID
+		}
+		res = append(res, store.RecentPost{
+			ID:          w.ID,
+			CommunityID: w.Community.ID,
+			AuthorID:    pidStr(w.Author.PID),
+			ParentID:    parentID,
+			Official:    w.Author.PID == OfficialPID,
+			Created:     w.CreatedAt,
+		})
+	}
+	return res, nil
+}
+
 // FollowCommunity: POST or DELETE /communities/{id}/followers/@me.
 func (c *Client) FollowCommunity(ctx context.Context, viewer, id string, follow bool) (int, error) {
 	return c.follow(ctx, viewer, "/communities/"+url.PathEscape(id)+"/followers/@me", follow)

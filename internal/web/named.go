@@ -14,6 +14,17 @@ type namedStore struct {
 	book *names.Book
 }
 
+type recentPostLister interface {
+	RecentPosts(ctx context.Context, viewer string, limit int) ([]store.RecentPost, error)
+}
+
+func (n *namedStore) RecentPosts(ctx context.Context, viewer string, limit int) ([]store.RecentPost, error) {
+	if l, ok := n.Store.(recentPostLister); ok {
+		return l.RecentPosts(ctx, viewer, limit)
+	}
+	return nil, nil
+}
+
 func (n *namedStore) Media(ctx context.Context, key string) (string, []byte, error) {
 	if m, ok := n.Store.(interface {
 		Media(context.Context, string) (string, []byte, error)

@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -283,6 +285,119 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		result["bindings"] = bindings
 	}
 	json.NewEncoder(w).Encode(result)
+}
+
+// nativeRecentPosts returns recent non-removed posts and replies across all
+// communities so the website API can sync unread counters for web, console,
+// and Pakka posts alike.
+func (s *Site) nativeRecentPosts(w http.ResponseWriter, r *http.Request) {
+	noStore(w)
+	key := os.Getenv("COMMUNITY_VERSE_KEY")
+	if key == "" || subtle.ConstantTimeCompare([]byte(key), []byte(r.Header.Get("X-Community-Key"))) != 1 {
+		http.NotFound(w, r)
+		return
+	}
+	limit := 200
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil {
+			limit = n
+		}
+	}
+	if limit <= 0 {
+		limit = 200
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	viewerAccount := strings.TrimSpace(r.URL.Query().Get("viewer"))
+	if viewerAccount == "" {
+		for _, a := range strings.Split(os.Getenv("COMMUNITY_ACCOUNT_IDS"), ",") {
+			if trimmed := strings.TrimSpace(a); trimmed != "" {
+				viewerAccount = trimmed
+				break
+			}
+		}
+	}
+	if viewerAccount == "" {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	ctx := r.Context()
+	s.viewerPIDMu.Lock()
+	viewerPID := s.viewerPIDs[viewerAccount]
+	s.viewerPIDMu.Unlock()
+	if viewerPID == "" {
+		id, err := s.store.Resolve(ctx, viewerAccount, "OpenPak", nil)
+		if err != nil || id.ID == "" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		viewerPID = id.ID
+		s.viewerPIDMu.Lock()
+		if s.viewerPIDs == nil {
+			s.viewerPIDs = map[string]string{}
+		}
+		s.viewerPIDs[viewerAccount] = viewerPID
+		s.viewerPIDMu.Unlock()
+	}
+	lister, ok := s.store.(recentPostLister)
+	if !ok {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"items": []any{}})
+		return
+	}
+	posts, err := lister.RecentPosts(ctx, viewerPID, limit)
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	sort.Slice(posts, func(i, j int) bool {
+		if !posts[i].Created.Equal(posts[j].Created) {
+			return posts[i].Created.Before(posts[j].Created)
+		}
+		return posts[i].ID < posts[j].ID
+	})
+	var keys []string
+	seenKeys := map[string]bool{}
+	for _, p := range posts {
+		if p.Official {
+			continue
+		}
+		if pid, err := strconv.ParseInt(p.AuthorID, 10, 64); err == nil && pid >= 1800000000 {
+			k := avatarKey(p.AuthorID)
+			if !seenKeys[k] {
+				seenKeys[k] = true
+				keys = append(keys, k)
+			}
+		}
+	}
+	resolved := map[string]string{}
+	if len(keys) > 0 && s.names != nil {
+		resolved = s.names.Lookup(ctx, keys)
+	}
+	items := make([]map[string]any, 0, len(posts))
+	for _, p := range posts {
+		if p.ID == "" || p.CommunityID == "" {
+			continue
+		}
+		binding := map[string]string{}
+		if p.Official {
+			binding["service"] = "pakka"
+		} else if pid, err := strconv.ParseInt(p.AuthorID, 10, 64); err == nil && pid > 0 && pid < 1800000000 {
+			binding["console"] = p.AuthorID
+		} else if acct := resolved[avatarKey(p.AuthorID)]; acct != "" {
+			binding["account"] = acct
+		}
+		items = append(items, map[string]any{
+			"id":        p.ID,
+			"community": p.CommunityID,
+			"parent":    p.ParentID,
+			"created":   p.Created.UTC().Format(time.RFC3339Nano),
+			"binding":   binding,
+		})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"items": items})
 }
 
 // Only the account service can request this projection. For console authors
