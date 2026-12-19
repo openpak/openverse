@@ -70,6 +70,18 @@ Official announcements can include a discussion link for other distribution chan
 
 The cards-v2 projection exposes canDelete for a writable community and the resolved author of a nonofficial post or reply. The delete action requires the same internal key and account allowlist, verifies the post belongs to the requested community and the resolved viewer, and uses the existing store delete operation. Elevated roles do not grant deletion of other authors here. The service removes local media and clears emoji for the post or thread. Deploy before enabling the website action. No new configuration is needed.
 
+## Public read-only JSON API
+
+OpenVerse serves a read-only JSON API under `/api/v1/` for third-party clients, applets, and companion tools:
+
+- `GET /api/v1/communities` — list and filter communities (`q`, `console`, `kind=all|games|rooms`, `include_members`, `limit`, `offset`), CORS enabled.
+- `GET /api/v1/communities/{id}` — single community metadata, stats, franchise members, and sub-communities, CORS enabled.
+- `GET /api/v1/communities/{id}/posts` — community posts (`sort=fresh|popular`, optional `game` for franchise families, `limit`, `offset`), CORS enabled.
+- `GET /api/v1/posts/{id}` — single public post with reaction counts and media URLs, CORS enabled.
+- `GET /api/v1/posts/{id}/replies` — replies to a post (`sort=oldest|newest`), CORS enabled.
+- `GET /api/v1/users/{id}` and `GET /api/v1/users/{id}/posts` — public user profile and posts (respects private profile visibility), CORS enabled.
+- `GET /api/v1/feed` — personalized (`scope=following`) or global (`scope=everyone`) feed for a signed-in `openverse_session` browser cookie (`401` when signed out; no wildcard CORS).
+
 ## Private OpenVerse reports
 
 Native cards advertise `canReport` for eligible non-authors. The report action checks the signed viewer, destination, parent of a reply, web reason code and optional 280-character note before calling ReportPost. Review cases in the existing OpenVerse report queue.

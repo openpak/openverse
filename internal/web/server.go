@@ -220,6 +220,22 @@ func New(cfg Config, st store.Store) (*Site, error) {
 			`"icons":[{"src":"/static/openverse.svg?v=relay","sizes":"any","type":"image/svg+xml"},{"src":"/static/apple-touch-icon.png?v=relay","sizes":"180x180","type":"image/png"}]}`)
 	})
 	h("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok openverse") })
+	// Public read-only JSON API (plus session-authenticated feed).
+	h("GET /api/v1/communities", s.apiCommunities)
+	h("OPTIONS /api/v1/communities", s.apiPreflight)
+	h("GET /api/v1/communities/{id}", s.apiCommunity)
+	h("OPTIONS /api/v1/communities/{id}", s.apiPreflight)
+	h("GET /api/v1/communities/{id}/posts", s.apiCommunityPosts)
+	h("OPTIONS /api/v1/communities/{id}/posts", s.apiPreflight)
+	h("GET /api/v1/feed", s.apiFeed)
+	h("GET /api/v1/posts/{id}", s.apiPost)
+	h("OPTIONS /api/v1/posts/{id}", s.apiPreflight)
+	h("GET /api/v1/posts/{id}/replies", s.apiPostReplies)
+	h("OPTIONS /api/v1/posts/{id}/replies", s.apiPreflight)
+	h("GET /api/v1/users/{id}", s.apiUser)
+	h("OPTIONS /api/v1/users/{id}", s.apiPreflight)
+	h("GET /api/v1/users/{id}/posts", s.apiUserPosts)
+	h("OPTIONS /api/v1/users/{id}/posts", s.apiPreflight)
 	h("GET /static/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		static.ServeHTTP(w, r)
@@ -239,7 +255,7 @@ func New(cfg Config, st store.Store) (*Site, error) {
 // ServeHTTP adds the security headers and refuses cross-site writes.
 func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
-	if !s.legacyPath(r) { // the admin pages bring their own policy
+	if !s.legacyPath(r) && !strings.HasPrefix(r.URL.Path, "/api/") { // the admin pages bring their own policy
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 	}
 	h.Set("X-Content-Type-Options", "nosniff")
@@ -273,7 +289,7 @@ func (s *Site) legacyPath(r *http.Request) bool {
 // for every request); a failed lookup there already means off.
 func (s *Site) parentOff(w http.ResponseWriter, r *http.Request) bool {
 	switch p := r.URL.Path; {
-	case p == "/welcome/off", strings.HasPrefix(p, "/auth/"), strings.HasPrefix(p, "/static/"), strings.HasPrefix(p, "/cdn/"), p == "/healthz", p == "/robots.txt":
+	case p == "/welcome/off", strings.HasPrefix(p, "/auth/"), strings.HasPrefix(p, "/static/"), strings.HasPrefix(p, "/cdn/"), strings.HasPrefix(p, "/api/v1/"), p == "/healthz", p == "/robots.txt":
 		return false
 	}
 	m, ok := s.me(r)
