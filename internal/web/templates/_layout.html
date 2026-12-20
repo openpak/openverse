@@ -17,7 +17,7 @@
 {{if .OEmbed}}<link rel="alternate" type="application/json+oembed" href="{{.OEmbed}}" title="{{.Title}}">{{end}}
 <meta property="og:description" content="{{.Desc}}">
 <title>{{.Title}} · OpenVerse</title>
-<link rel="icon" href="/static/openverse.svg?v={{.Asset}}" type="image/svg+xml">
+<link rel="icon" href="/static/openverse.webp?v={{.Asset}}" type="image/webp">
 <link rel="icon" href="/static/favicon-32.png?v={{.Asset}}" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v={{.Asset}}">
 <link rel="stylesheet" href="/static/base.css?v={{.Asset}}">
@@ -54,7 +54,7 @@
 <a class="skip" href="#main">{{t "nav.skip"}}</a>
 <header class="top">
   <div class="wrap">
-    <a href="/" class="brand"><img src="/static/openverse.svg?v={{.Asset}}" alt="" width="32" height="32">OpenVerse</a>
+    <a href="/" class="brand"><img src="/static/openverse.webp?v={{.Asset}}" alt="" width="32" height="32">OpenVerse</a>
     {{if not .Onboard}}<nav aria-label="OpenVerse" class="navlinks">
       {{if .Me}}<a href="/feed" {{if active .Path "/feed"}}aria-current="page"{{end}}>{{t "nav.feed"}}</a>{{end}}
       <a href="/communities" {{if or (active .Path "/communities") (and (eq .Path "/") (not .Me))}}aria-current="page"{{end}}>{{t "nav.communities"}}</a>
@@ -89,7 +89,7 @@
 <footer class="site-foot">
   <div class="wrap">
     <div>
-      <a href="/" class="brand"><img src="/static/openverse.svg?v={{.Asset}}" alt="" width="28" height="28">OpenVerse</a>
+      <a href="/" class="brand"><img src="/static/openverse.webp?v={{.Asset}}" alt="" width="28" height="28">OpenVerse</a>
       <p class="muted" style="max-width:24rem;font-size:.9rem;margin-top:.75rem">{{t "site.desc"}}</p>
     </div>
     <nav aria-labelledby="foot-net"><h2 id="foot-net">OpenPak</h2><ul>
