@@ -39,16 +39,21 @@ the OpenKart link or OpenSplat schedule and UTC start locally. Sign-in,
 posting restrictions and the spoiler option still apply. The user can edit
 or discard the draft before sending.
 
-During the pilot, set COMMUNITY_ACCOUNT_IDS to the same comma-separated
-OpenPak account UUIDs as the account website. Only signed-in invited players
-with write access see the game report shortcut. The website independently
-checks access on every report.
+During an invitation-only pilot, set COMMUNITY_ACCOUNT_IDS to the same
+comma-separated OpenPak account UUIDs as the account website. Only signed-in
+invited players with write access see the game report shortcut. For open
+Community enrollment, set COMMUNITY_OPEN_ENROLLMENT=1 so signed-in writable
+accounts see the shortcut without an explicit allowlist. The website
+independently checks access on every report.
 
 The native Community integration uses POST /internal/community/verse from
 the authenticated account website. Configure COMMUNITY_VERSE_KEY on both
-services and match their invitation lists. The private endpoint resolves
-the same identity as sign-in and checks access and posting rules. Fresh
-and popular feeds, threads, text posts and replies use the OpenVerse store.
+services and either match their COMMUNITY_ACCOUNT_IDS lists or enable open
+enrollment (`COMMUNITY_OPEN_ENROLLMENT=1` on OpenVerse, or forwarded by the
+authenticated website via `X-Community-Enroll: member`). The private endpoint
+resolves the same identity as sign-in and checks access and posting rules.
+Fresh and popular feeds, threads, text posts and replies use the OpenVerse
+store.
 
 The Community bridge can resolve a visible post's linked author for an authenticated website profile projection. The profile action requires the projection header and a post in the requested game. It uses the SSO or native account binding and never matches display names. Keep the bridge private and use the website's filtered player card for clients.
 

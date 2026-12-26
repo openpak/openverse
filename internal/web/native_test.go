@@ -101,6 +101,41 @@ func TestNativeCommunity(t *testing.T) {
 	}
 	t.Setenv("COMMUNITY_ACCOUNT_IDS", "")
 	call("post", "103", "", "test-only", 403)
+
+	// Open enrollment via env var admits non-allowlisted accounts, while still rejecting empty account IDs.
+	t.Setenv("COMMUNITY_OPEN_ENROLLMENT", "1")
+	call("fresh", "103", "", "test-only", 200)
+	emptyBody, _ := json.Marshal(map[string]string{"account": "", "name": "Demo", "community": "103", "action": "fresh"})
+	emptyReq := httptest.NewRequest("POST", "/internal/community/verse", strings.NewReader(string(emptyBody)))
+	emptyReq.Header.Set("X-Community-Key", "test-only")
+	emptyW := httptest.NewRecorder()
+	s.ServeHTTP(emptyW, emptyReq)
+	if emptyW.Code != 403 {
+		t.Fatalf("empty account under open enrollment status %d, want 403", emptyW.Code)
+	}
+
+	// Open enrollment signaled by the authenticated website gateway (X-Community-Enroll: member)
+	// also admits non-allowlisted accounts without requiring COMMUNITY_OPEN_ENROLLMENT on OpenVerse,
+	// while invalid keys are still rejected with 404.
+	t.Setenv("COMMUNITY_OPEN_ENROLLMENT", "")
+	enrollBody, _ := json.Marshal(map[string]string{"account": "new-member-account", "name": "NewMember", "community": "103", "action": "fresh"})
+	enrollReq := httptest.NewRequest("POST", "/internal/community/verse", strings.NewReader(string(enrollBody)))
+	enrollReq.Header.Set("X-Community-Key", "test-only")
+	enrollReq.Header.Set("X-Community-Enroll", "member")
+	enrollW := httptest.NewRecorder()
+	s.ServeHTTP(enrollW, enrollReq)
+	if enrollW.Code != 200 {
+		t.Fatalf("enrolled header status %d, want 200", enrollW.Code)
+	}
+
+	badKeyReq := httptest.NewRequest("POST", "/internal/community/verse", strings.NewReader(string(enrollBody)))
+	badKeyReq.Header.Set("X-Community-Key", "wrong")
+	badKeyReq.Header.Set("X-Community-Enroll", "member")
+	badKeyW := httptest.NewRecorder()
+	s.ServeHTTP(badKeyW, badKeyReq)
+	if badKeyW.Code != 404 {
+		t.Fatalf("enrolled header with bad key status %d, want 404", badKeyW.Code)
+	}
 }
 
 type recentPostsStub struct {

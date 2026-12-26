@@ -19,6 +19,21 @@ import (
 var nativeCommunityID = regexp.MustCompile("^[0-9]{1,24}$")
 var nativePostID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,128}$")
 
+func communityAccountAllowed(account string, openHeader bool) bool {
+	if strings.TrimSpace(account) == "" {
+		return false
+	}
+	if openHeader || os.Getenv("COMMUNITY_OPEN_ENROLLMENT") == "1" {
+		return true
+	}
+	for _, a := range strings.Split(os.Getenv("COMMUNITY_ACCOUNT_IDS"), ",") {
+		if strings.TrimSpace(a) == account {
+			return true
+		}
+	}
+	return false
+}
+
 // The authenticated account service supplies the same identity as the SSO
 // exchange. No website session cookie or guest fallback is used here.
 func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
@@ -41,14 +56,7 @@ func (s *Site) nativeCommunity(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
-	ok := false
-	for _, a := range strings.Split(os.Getenv("COMMUNITY_ACCOUNT_IDS"), ",") {
-		if in.Account != "" && strings.TrimSpace(a) == in.Account {
-			ok = true
-			break
-		}
-	}
-	if !ok {
+	if !communityAccountAllowed(in.Account, r.Header.Get("X-Community-Enroll") == "member") {
 		w.WriteHeader(403)
 		return
 	}

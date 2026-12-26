@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -316,15 +315,7 @@ func (s *Site) community(w http.ResponseWriter, r *http.Request) {
 			com.HasRelated = true
 		}
 	}
-	pilot := false
-	if me != nil && me.Account != "" && !ro {
-		for _, id := range strings.Split(os.Getenv("COMMUNITY_ACCOUNT_IDS"), ",") {
-			if strings.TrimSpace(id) == me.Account {
-				pilot = true
-				break
-			}
-		}
-	}
+	pilot := me != nil && !ro && communityAccountAllowed(me.Account, false)
 	d := communityData{Pilot: pilot, Community: com, Items: s.postViews(r, posts, me, ro, false, r.URL.RequestURI()), Popular: popular, Signed: me != nil,
 		CanPost: com.Open && !ro, ReadOnly: ro, Pager: pager(page, len(posts) == pageSize, base), Game: game, PostTo: id, RecentURL: recent, PopularURL: pop}
 	if game != "" {
