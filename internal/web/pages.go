@@ -489,7 +489,7 @@ func publicEventLink(game, ref string) string {
 	case kind == "mk8d" && game == "Mario Kart 8 Deluxe":
 		return "https://kart.openpak.org/mk8d/tournaments/" + id
 	case kind == "s3" && game == "Splatoon 3":
-		return time.Unix(int64(n), 0).UTC().Format("2006-01-02 15:04 UTC") + " · https://splat.openpak.org/"
+		return time.Unix(int64(n), 0).UTC().Format("2006-01-02 15:04 UTC") + " · https://splat.openpak.org/splatoon3"
 	}
 	return ""
 }

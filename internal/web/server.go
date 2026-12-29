@@ -270,8 +270,11 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cross-site request refused", http.StatusForbidden)
 		return
 	}
-	if !s.legacyPath(r) && s.parentOff(w, r) {
-		return
+	if !s.legacyPath(r) {
+		r = s.checkViewer(w, r)
+		if r == nil {
+			return
+		}
 	}
 	s.mux.ServeHTTP(w, r)
 }
@@ -284,21 +287,24 @@ func (s *Site) legacyPath(r *http.Request) bool {
 	return p == "/admin" || strings.HasPrefix(p, "/admin/") || p == "/login" || strings.HasPrefix(p, "/login/")
 }
 
-// parentOff stops a signed-in account whose parent turned OpenVerse off: it may see the explanation
-// and sign out, nothing else. The decision is the miiverse-api's (the same parental lookup it makes
-// for every request); a failed lookup there already means off.
-func (s *Site) parentOff(w http.ResponseWriter, r *http.Request) bool {
+type viewerKey struct{}
+
+// checkViewer returns nil after redirecting a player whose parent disabled
+// OpenVerse. A draft can stay open longer than the player's permissions.
+// Check again on submission and use one decision throughout this request.
+func (s *Site) checkViewer(w http.ResponseWriter, r *http.Request) *http.Request {
 	switch p := r.URL.Path; {
 	case p == "/welcome/off", strings.HasPrefix(p, "/auth/"), strings.HasPrefix(p, "/static/"), strings.HasPrefix(p, "/cdn/"), strings.HasPrefix(p, "/api/v1/"), p == "/healthz", p == "/robots.txt":
-		return false
+		return r
 	}
 	m, ok := s.me(r)
 	if !ok {
-		return false
+		return r
 	}
-	if v := s.access(r.Context(), m); v.Off {
+	v := s.lookupViewer(r.Context(), m, r.Method == http.MethodPost || r.URL.Path == "/new")
+	if v.Off {
 		http.Redirect(w, r, "/welcome/off", http.StatusSeeOther)
-		return true
+		return nil
 	}
 	// Populate the avatar mapping for sessions issued before avatar support.
 	if !s.cfg.Demo && s.cfg.CoreURL != "" {
@@ -307,7 +313,7 @@ func (s *Site) parentOff(w http.ResponseWriter, r *http.Request) bool {
 			s.names.Put(r.Context(), key, m.Account)
 		}
 	}
-	return false
+	return r.WithContext(context.WithValue(r.Context(), viewerKey{}, v))
 }
 
 const accessTTL = 20 * time.Second
@@ -315,20 +321,31 @@ const accessTTL = 20 * time.Second
 // access is what the person may do, cached for a few seconds so a page does not cost a parental
 // lookup per request. If the lookup fails the account is treated as read-only (never as full).
 func (s *Site) access(ctx context.Context, m Me) store.Viewer {
+	if v, ok := ctx.Value(viewerKey{}).(store.Viewer); ok && v.ID == m.ID {
+		return v
+	}
+	return s.lookupViewer(ctx, m, false)
+}
+
+func (s *Site) lookupViewer(ctx context.Context, m Me, fresh bool) store.Viewer {
 	s.accMu.Lock()
 	e, hit := s.acc[m.ID]
 	s.accMu.Unlock()
-	if hit && time.Since(e.at) < accessTTL {
+	if !fresh && hit && time.Since(e.at) < accessTTL {
 		return e.v
 	}
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	v, err := s.store.Viewer(cctx, m.ID)
-	if err != nil {
-		if hit {
-			return e.v
+	if err != nil || v.ID != m.ID {
+		// Preserve a known block on failure, never a previous posting grant.
+		s.accMu.Lock()
+		last := s.acc[m.ID]
+		if !last.v.Off {
+			delete(s.acc, m.ID)
 		}
-		return store.Viewer{ID: m.ID, ReadOnly: true}
+		s.accMu.Unlock()
+		return store.Viewer{ID: m.ID, ReadOnly: true, Off: last.v.Off || e.v.Off}
 	}
 	s.accMu.Lock()
 	if len(s.acc) > 5000 {

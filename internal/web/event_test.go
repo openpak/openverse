@@ -11,7 +11,7 @@ func TestCommunityComposer(t *testing.T) {
 	for _, tt := range []struct{ id, ref, want string }{
 		{"103", "mk8d-73", "https://kart.openpak.org/mk8d/tournaments/73"},
 		{"115", "mk8-4", "https://kart.openpak.org/tournaments/4"},
-		{"119", "s3-1800000000", "https://splat.openpak.org/"},
+		{"119", "s3-1800000000", "https://splat.openpak.org/splatoon3"},
 		{"103", "mk8-73", ""}, {"103", "mk8d-4%2Fsecret", ""}, {"103", "mk8d-0", ""}, {"103", "mk8d-4294967296", ""},
 	} {
 		w := do(t, s, "GET", "/new?community="+tt.id+"&event="+tt.ref+"&body=secret&room=private", nil, c)

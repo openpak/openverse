@@ -37,7 +37,17 @@ Community event links open a new, unsent post. The composer accepts only
 a matching game and a numeric public cup or rotation reference. It builds
 the OpenKart link or OpenSplat schedule and UTC start locally. Sign-in,
 posting restrictions and the spoiler option still apply. The user can edit
-or discard the draft before sending.
+or discard the draft before sending. Splatoon 3 rotations open
+`https://splat.openpak.org/splatoon3`. Both sign-in and first-visit rules
+preserve the game and reference.
+
+Signed-in web requests to `/new` and web form submissions refresh the
+viewer through `GET /self`, even inside the 20-second browsing cache.
+The handlers share that request's access decision. A failed or mismatched
+lookup drops the previous grant, disables writing and preserves a known
+parental block. Run `go test ./internal/web -run 'TestCalendar|TestExpiredViewer'`
+for the account callback, rules, draft, public thread and revocation tests.
+These tests use an isolated store and a local account service fixture.
 
 During an invitation-only pilot, set COMMUNITY_ACCOUNT_IDS to the same
 comma-separated OpenPak account UUIDs as the account website. Only signed-in
